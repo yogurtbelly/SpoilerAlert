@@ -2310,7 +2310,9 @@ if ($('cookExpiringBtn')) {
     isDown = false;
     ind.classList.remove('dragging');
     window.LiquidGlassJS?.setDragIntensity(0);
-    const targetIdx = idxFromClientX(e.clientX);
+    const targetIdx = (e.type === 'pointercancel' || !Number.isFinite(e.clientX))
+      ? lastHoverIdx
+      : idxFromClientX(e.clientX);
     showScreen(NAV_SCREENS[targetIdx]);
   };
 

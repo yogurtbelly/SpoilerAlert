@@ -64,6 +64,7 @@ input, select, textarea {
 
 /* Top Bar (Safe below iPhone Dynamic Island / Notch) */
 .top-bar {
+  position: -webkit-sticky;
   position: sticky;
   top: calc(6px + env(safe-area-inset-top, 0px));
   z-index: 800;
@@ -73,8 +74,8 @@ input, select, textarea {
   gap: 10px;
   padding: 6px 0;
   background: rgba(244, 245, 247, 0.88);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 
 .top-bar-center {
@@ -519,7 +520,9 @@ input, select, textarea {
   justify-content: space-between;
   gap: 12px;
   touch-action: pan-y;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -634,6 +637,7 @@ input, select, textarea {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.45);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   z-index: 940;
   opacity: 0;
@@ -650,8 +654,10 @@ input, select, textarea {
   bottom: 0;
   width: 100%;
   max-width: 430px;
+  max-height: calc(92vh - env(safe-area-inset-top, 0px));
   max-height: calc(92dvh - env(safe-area-inset-top, 0px));
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--surface);
   border-radius: 28px 28px 0 0;
   box-shadow: 0 -14px 40px rgb(0 0 0 / 0.22);
@@ -730,6 +736,11 @@ input, select, textarea {
 
 .pill-input {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  -webkit-appearance: none;
+  appearance: none;
   background: var(--surface-soft);
   border: 1px solid transparent;
   border-radius: 999px;
@@ -776,7 +787,7 @@ input, select, textarea {
 }
 
 .qty-col  { flex: 0 0 105px; }
-.date-col { flex: 1; }
+.date-col { flex: 1; min-width: 0; }
 
 .add-fridge-btn {
   width: 100%;
@@ -898,6 +909,7 @@ input, select, textarea {
   align-items: center;
   gap: 8px;
   cursor: pointer;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -1213,8 +1225,10 @@ input, select, textarea {
   bottom: 0;
   width: 100%;
   max-width: 430px;
+  max-height: calc(92vh - env(safe-area-inset-top, 0px));
   max-height: calc(92dvh - env(safe-area-inset-top, 0px));
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--surface);
   border-radius: 28px 28px 0 0;
   box-shadow: 0 -14px 40px rgb(0 0 0 / 0.24);
@@ -1951,7 +1965,9 @@ input, select, textarea {
   align-items: center;
   overflow: visible;
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .nav-pill-glass {
@@ -1959,11 +1975,11 @@ input, select, textarea {
   inset: 0;
   border-radius: 999px;
   background:
-    radial-gradient(circle at var(--lg-glare-x, 30%) var(--lg-glare-y, 20%), rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 65%),
-    linear-gradient(var(--lg-angle, 135deg), rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.18) 100%),
-    rgba(255, 255, 255, 0.16);
-  -webkit-backdrop-filter: blur(8px) saturate(190%) brightness(1.08);
-  backdrop-filter: url(#lg-pill) blur(4px) saturate(190%) brightness(1.08);
+    radial-gradient(circle at var(--lg-glare-x, 30%) var(--lg-glare-y, 20%), rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0) 65%),
+    linear-gradient(var(--lg-angle, 135deg), rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.22) 50%, rgba(255, 255, 255, 0.34) 100%),
+    rgba(255, 255, 255, 0.34);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
   box-shadow: inset 1.5px 1.5px 2px rgba(255, 255, 255, 0.9), inset -1px -1px 2px rgba(255, 255, 255, 0.55), 0 10px 28px rgba(15, 23, 42, 0.14);
   pointer-events: none;
   z-index: 0;
@@ -1977,11 +1993,11 @@ input, select, textarea {
   height: 50px;
   border-radius: 999px;
   background:
-    radial-gradient(circle at var(--lg-glare-x, 30%) var(--lg-glare-y, 20%), rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 68%),
-    linear-gradient(var(--lg-angle, 135deg), rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.36) 55%, rgba(255, 255, 255, 0.5) 100%),
-    rgba(255, 255, 255, 0.52);
-  -webkit-backdrop-filter: blur(8px) saturate(190%) brightness(1.08);
-  backdrop-filter: url(#lg-indicator) blur(3.5px) saturate(190%) brightness(1.08);
+    radial-gradient(circle at var(--lg-glare-x, 30%) var(--lg-glare-y, 20%), rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0) 68%),
+    linear-gradient(var(--lg-angle, 135deg), rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.48) 55%, rgba(255, 255, 255, 0.62) 100%),
+    rgba(255, 255, 255, 0.64);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
   box-shadow: inset 1.5px 1.5px 2px rgba(255, 255, 255, 0.95), inset -1px -1px 2px rgba(255, 255, 255, 0.65), 0 8px 24px rgba(15, 23, 42, 0.14);
   pointer-events: none;
   z-index: 1;
@@ -2040,11 +2056,11 @@ input, select, textarea {
   border-radius: 50%;
   border: none;
   background:
-    radial-gradient(circle at var(--lg-glare-x, 30%) var(--lg-glare-y, 20%), rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 65%),
-    linear-gradient(var(--lg-angle, 135deg), rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.18) 100%),
-    rgba(255, 255, 255, 0.16);
-  -webkit-backdrop-filter: blur(8px) saturate(190%) brightness(1.08);
-  backdrop-filter: url(#lg-fab) blur(4px) saturate(190%) brightness(1.08);
+    radial-gradient(circle at var(--lg-glare-x, 30%) var(--lg-glare-y, 20%), rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0) 65%),
+    linear-gradient(var(--lg-angle, 135deg), rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.22) 50%, rgba(255, 255, 255, 0.34) 100%),
+    rgba(255, 255, 255, 0.34);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.06);
   color: #111827;
   font-size: 26px;
   font-weight: 500;
@@ -2054,6 +2070,40 @@ input, select, textarea {
   align-items: center;
   justify-content: center;
   transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+/* Chromium-only SVG displacement refraction (WebKit/Safari rejects url(#...) inside backdrop-filter) */
+html.lg-svg-backdrop .nav-pill-glass {
+  background:
+    radial-gradient(circle at var(--lg-glare-x, 30%) var(--lg-glare-y, 20%), rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 65%),
+    linear-gradient(var(--lg-angle, 135deg), rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.18) 100%),
+    rgba(255, 255, 255, 0.16);
+  backdrop-filter: url(#lg-pill) blur(4px) saturate(190%) brightness(1.08);
+}
+
+html.lg-svg-backdrop .nav-glass-indicator {
+  background:
+    radial-gradient(circle at var(--lg-glare-x, 30%) var(--lg-glare-y, 20%), rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 68%),
+    linear-gradient(var(--lg-angle, 135deg), rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.36) 55%, rgba(255, 255, 255, 0.5) 100%),
+    rgba(255, 255, 255, 0.52);
+  backdrop-filter: url(#lg-indicator) blur(3.5px) saturate(190%) brightness(1.08);
+}
+
+html.lg-svg-backdrop .nav-add-fab {
+  background:
+    radial-gradient(circle at var(--lg-glare-x, 30%) var(--lg-glare-y, 20%), rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 65%),
+    linear-gradient(var(--lg-angle, 135deg), rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.18) 100%),
+    rgba(255, 255, 255, 0.16);
+  backdrop-filter: url(#lg-fab) blur(4px) saturate(190%) brightness(1.08);
+}
+
+/* Prevent iOS Safari auto-zoom on input focus */
+@supports (-webkit-touch-callout: none) {
+  .top-search-input,
+  .pill-input,
+  .pill-input-wrap input {
+    font-size: 16px;
+  }
 }
 
 .nav-add-fab:hover,

@@ -228,6 +228,11 @@
         this.webglCanvas.style.display = 'none';
       }
 
+      // SVG url(#...) inside backdrop-filter is Chromium/Blink-only; WebKit/Safari breaks if applied
+      const ua = navigator.userAgent || '';
+      this.supportsSvgBackdrop = /Chrome\/|Chromium\//i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
+      document.documentElement.classList.toggle('lg-svg-backdrop', this.supportsSvgBackdrop);
+
       this.filters = {};
       this.targetDrag = 0;
       this.dragSpring = 0;
@@ -239,15 +244,18 @@
       this.angle = 135;
       this.targetAngle = 135;
       this.lastPointerX = null;
+      this.rafId = null;
 
       this.bindPointerPhysics();
       this.refresh();
 
       window.addEventListener('resize', () => this.refresh(), { passive: true });
-      this.rafLoop();
+      this.wakeLoop();
     }
 
     refresh() {
+      if (!this.supportsSvgBackdrop) return;
+
       const pillW = Math.round(this.pill.clientWidth || 320);
       const pillH = Math.round(this.pill.clientHeight || 54);
       if (pillW > 0 && pillH > 0) {
@@ -265,10 +273,18 @@
       if (fabW > 0 && fabH > 0) {
         this.filters.fab = buildSvgDisplacementFilter('lg-fab', fabW, fabH, Math.min(fabW, fabH) * 0.5, 11, 40, 2);
       }
+      this.wakeLoop();
+    }
+
+    wakeLoop() {
+      if (this.rafId === null) {
+        this.rafId = requestAnimationFrame(() => this.rafLoop());
+      }
     }
 
     setDragIntensity(val) {
       this.targetDrag = clamp(Number(val) || 0, 0, 1.5);
+      this.wakeLoop();
     }
 
     updateGlareFromPointer(el, clientX, clientY) {
@@ -281,6 +297,7 @@
       const dx = (gx - 50) * 0.6;
       const dy = (gy - 50) * 0.6;
       this.targetAngle = Math.round(135 + dx - dy * 0.5);
+      this.wakeLoop();
     }
 
     bindPointerPhysics() {
@@ -296,12 +313,14 @@
           const speed = Math.abs(e.clientX - this.lastPointerX);
           this.lastPointerX = e.clientX;
           this.targetDrag = clamp(0.85 + speed * 0.025, 0.85, 1.35);
+          this.wakeLoop();
         }
       };
 
       const onPillUp = () => {
         this.lastPointerX = null;
         this.targetDrag = 0;
+        this.wakeLoop();
       };
 
       this.pill.addEventListener('pointerdown', onPillDown);
@@ -335,6 +354,8 @@
     }
 
     rafLoop() {
+      this.rafId = null;
+
       // Damped harmonic spring for Liquid Glass refraction & stretch
       const stiffness = 0.22;
       const damping = 0.72;
@@ -347,13 +368,15 @@
       this.angle += (this.targetAngle - this.angle) * 0.16;
 
       const s = this.dragSpring;
-      const indStrength = 52 + s * 33; // 52 at rest -> ~85 when pressed/dragged
-      const pillStrength = 34 + s * 10;
-      const fabStrength = 40 + s * 16;
+      if (this.supportsSvgBackdrop) {
+        const indStrength = 52 + s * 33; // 52 at rest -> ~85 when pressed/dragged
+        const pillStrength = 34 + s * 10;
+        const fabStrength = 40 + s * 16;
 
-      this.applyFilterScale(this.filters.indicator, indStrength, 3 + s * 2);
-      this.applyFilterScale(this.filters.pill, pillStrength, 2);
-      this.applyFilterScale(this.filters.fab, fabStrength, 2 + s * 1.5);
+        this.applyFilterScale(this.filters.indicator, indStrength, 3 + s * 2);
+        this.applyFilterScale(this.filters.pill, pillStrength, 2);
+        this.applyFilterScale(this.filters.fab, fabStrength, 2 + s * 1.5);
+      }
 
       const stretchX = 1 + Math.min(0.14, Math.abs(s) * 0.08 + Math.abs(this.dragVel) * 0.15);
       const stretchY = 1 + Math.min(0.14, Math.abs(s) * 0.09);
@@ -362,7 +385,16 @@
       this.setGlassVars(this.ind, stretchX, stretchY);
       this.setGlassVars(this.fab, 1 + s * 0.04, 1 + s * 0.04);
 
-      requestAnimationFrame(() => this.rafLoop());
+      const settled =
+        Math.abs(this.targetDrag - this.dragSpring) < 0.002 &&
+        Math.abs(this.dragVel) < 0.002 &&
+        Math.abs(this.targetGlareX - this.glareX) < 0.08 &&
+        Math.abs(this.targetGlareY - this.glareY) < 0.08 &&
+        Math.abs(this.targetAngle - this.angle) < 0.08;
+
+      if (!settled) {
+        this.rafId = requestAnimationFrame(() => this.rafLoop());
+      }
     }
   }
 
