@@ -44,7 +44,7 @@ body {
   line-height: 1.45;
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px) * 0.4);
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   -webkit-font-smoothing: antialiased;
 }
@@ -1932,12 +1932,13 @@ input, select, textarea {
   padding: 8px 12px !important;
 }
 
-/* Floating Bottom Navbar (Safe above iPhone Home Indicator) */
+/* Floating Bottom Navbar (Low & snug above iPhone Home Indicator) */
 .floating-navbar {
   position: fixed;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px) * 0.4);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   width: calc(100% - 32px);
   max-width: 398px;
   display: flex;
@@ -2147,7 +2148,7 @@ html.lg-svg-backdrop .nav-add-fab {
 /* Toast Notifications */
 .toast-container {
   position: fixed;
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px) * 0.4);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
