@@ -2,224 +2,386 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Spoiler Alert - Smart Fridge & Arduino Controller</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#f4f5f7">
+  <title>Spoiler Alert - Smart Fridge & Recipe Finder</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app-container">
-    <!-- Header -->
-    <header class="app-header">
-      <div class="brand">
-        <div class="brand-icon">🥑</div>
-        <div>
-          <h1>Spoiler Alert</h1>
-          <p class="sub">Freshness Tracker & Arduino IoT Controller</p>
-        </div>
+  <div class="app-shell">
+    <!-- Top App Bar (matches wireframe, with expanding top search bar) -->
+    <header class="top-bar" id="topBar">
+      <button type="button" id="brandBtn" class="circle-icon-btn" title="Spoiler Alert Home" aria-label="Home">🥑</button>
+      <div class="top-bar-center" id="topSyncPill">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="repoLabel" class="top-sync-label">Syncing...</span>
+        <button type="button" id="syncBtn" class="top-sync-mini" title="Sync with GitHub" aria-label="Sync">↻</button>
       </div>
-      <button id="toggleSettingsBtn" class="icon-btn" title="GitHub Settings" aria-label="Settings">⚙️</button>
+      <div class="top-search-pill" id="topSearchPill">
+        <input id="searchBar" placeholder="Search fridge or recipes..." class="top-search-input" autocomplete="off">
+        <button type="button" id="closeTopSearchBtn" class="top-search-close" title="Close search" aria-label="Close search">✕</button>
+        <button type="button" id="topSearchBtn" class="top-search-trigger" title="Search" aria-label="Search">🔍</button>
+      </div>
     </header>
 
-    <!-- Cloud Status Bar + Account Switcher -->
-    <div class="cloud-bar">
-      <div class="cloud-status">
-        <span class="status-dot" id="statusDot"></span>
-        <span id="repoLabel">Connecting to GitHub...</span>
-      </div>
-      <div class="cloud-actions">
-        <select id="accountSelect" class="account-select" title="Switch Account / Fridge Profile" aria-label="Account Profile"></select>
-        <button id="syncBtn" class="btn-sm btn-ghost" title="Sync with GitHub">↻ Sync</button>
-      </div>
-    </div>
+    <!-- ==================== SCREEN 1: HOME ==================== -->
+    <main id="homeView" class="screen-view">
+      <section class="greeting-block">
+        <p class="greeting-sub">Hello,</p>
+        <h1 id="homeGreetingName">Main Fridge!</h1>
+        <p class="machine-sub" id="homeMachineLabel">SpoilerAlert IoT • Arduino UNO R4 WiFi</p>
+      </section>
 
-    <!-- Main View Switcher (Fridge vs SuperCook Recipes) -->
-    <nav class="view-tabs" aria-label="Main Views">
-      <button type="button" class="view-tab active" data-view="fridge">🧊 My Fridge <span class="tab-pill" id="fridgeTabCount">0</span></button>
-      <button type="button" class="view-tab" data-view="recipes">🍳 SuperCook Recipes</button>
-    </nav>
-
-    <!-- GitHub Settings & Accounts Modal/Accordion -->
-    <section id="settingsSection" class="settings-card hidden">
-      <div class="settings-header">
-        <h3>GitHub Cloud & Accounts</h3>
-        <span class="close-settings" id="closeSettingsBtn">&times;</span>
-      </div>
-      <p class="settings-hint">Data syncs to your repository's <code>items.json</code> (or <code>profiles/&lt;name&gt;.json</code> for extra accounts), which your Arduino polls via Wi-Fi.</p>
-      
-      <div class="account-manager">
-        <label for="newAccountName">Add Account / Fridge Profile</label>
-        <div class="account-add-row">
-          <input id="newAccountName" placeholder="e.g. Dorm, Mom, Guest" maxlength="20" autocomplete="off">
-          <button type="button" id="addAccountBtn" class="btn-outline btn-sm-pad">＋ Add</button>
-          <button type="button" id="deleteAccountBtn" class="btn-sm btn-danger-ghost hidden">Delete</button>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="owner">GitHub Username</label>
-        <input id="owner" placeholder="e.g. yogurtbelly" autocomplete="off">
-      </div>
-      <div class="form-group">
-        <label for="repo">Repository Name</label>
-        <input id="repo" placeholder="e.g. SpoilerAlert" autocomplete="off">
-      </div>
-      <div class="form-group">
-        <label for="token">Personal Access Token</label>
-        <div class="input-with-action">
-          <input id="token" type="password" placeholder="ghp_..." autocomplete="off">
-          <button type="button" id="toggleTokenVisibility" class="btn-sm btn-ghost">Show</button>
-        </div>
-      </div>
-      <div class="settings-actions">
-        <button id="saveSettings" class="btn-primary">Save Settings</button>
-        <button id="testConnection" class="btn-outline">Test Connection</button>
-      </div>
-    </section>
-
-    <div id="fridgeView" class="view-panel">
-
-    <!-- Arduino Hardware Live Status Card -->
-    <section class="card arduino-card">
-      <div class="card-header">
-        <span class="card-title">⚡ Arduino Hardware State</span>
-        <span class="badge" id="arduinoSyncState">Synced</span>
-      </div>
-      <div class="arduino-preview">
-        <div class="led-group">
-          <div class="led-wrapper" id="ledGreenWrap">
-            <div class="led-light led-green" id="ledGreen"></div>
-            <span>Safe</span>
+      <!-- "How is My Fridge Doing?" Summary Card -->
+      <section class="summary-wrapper">
+        <h2 class="summary-heading">How is My Fridge Doing?</h2>
+        <div class="fridge-summary-card">
+          <div class="summary-bar-header">
+            <span>Stored Items <span class="stored-pill" id="totalCount">0</span></span>
+            <span>Amount</span>
           </div>
-          <div class="led-wrapper" id="ledYellowWrap">
-            <div class="led-light led-yellow" id="ledYellow"></div>
-            <span>Warning</span>
+          <div class="summary-progress-track" id="summaryProgressTrack">
+            <div class="seg-fresh" id="segFresh" style="width:0%"></div>
+            <div class="seg-warn" id="segWarn" style="width:0%"></div>
+            <div class="seg-danger" id="segDanger" style="width:0%"></div>
+            <div class="seg-expired" id="segExpired" style="width:0%"></div>
           </div>
-          <div class="led-wrapper" id="ledRedWrap">
-            <div class="led-light led-red" id="ledRed"></div>
-            <span>Danger</span>
+          <div class="summary-breakdown">
+            <div class="breakdown-row">
+              <span><i class="b-dot fresh"></i>Fresh</span>
+              <strong id="countFresh">0</strong>
+            </div>
+            <div class="breakdown-row">
+              <span><i class="b-dot warn"></i>Alert</span>
+              <strong id="countWarn">0</strong>
+            </div>
+            <div class="breakdown-row">
+              <span><i class="b-dot danger"></i>Danger</span>
+              <strong id="countDanger">0</strong>
+            </div>
+            <div class="breakdown-row">
+              <span><i class="b-dot expired"></i>Expired</span>
+              <strong id="countExpired">0</strong>
+            </div>
           </div>
         </div>
-        <div class="arduino-info">
-          <div class="arduino-status-text" id="arduinoStatusText">Checking items...</div>
-          <div class="arduino-detail" id="arduinoDetail">NTP Date Synced • Wi-Fi: HyoBiznet</div>
+      </section>
+
+      <!-- Filters & Search -->
+      <section class="filters-section">
+        <div class="filter-chips-scroll">
+          <span class="filter-label-pill">⚙ Filters</span>
+          <button type="button" class="filter-tab active" data-filter="all">All</button>
+          <button type="button" class="filter-tab" data-filter="urgent">Urgent</button>
+          <button type="button" class="filter-tab" data-filter="warn">Soon</button>
+          <button type="button" class="filter-tab" data-filter="safe">Fresh</button>
+          <button id="clearExpiredBtn" class="btn-sm btn-danger-ghost hidden">Clear Expired</button>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Add Item Section -->
-    <section class="card add-card">
-      <div class="card-header">
-        <span class="card-title">➕ Add New Item</span>
-      </div>
-      
-      <div class="add-input-row">
-        <div class="emoji-preview" id="emojiPreview">🥛</div>
-        <input id="name" placeholder="Item name (e.g. Milk, Eggs, Apple)" maxlength="20" autofocus>
-      </div>
-
-      <!-- Quick Shelf Life Presets -->
-      <div class="preset-label">Quick shelf-life presets:</div>
-      <div class="chips-container" id="presetChips">
-        <button type="button" class="chip" data-days="2" data-emoji="🥩">🥩 Meat / Leftovers (+2d)</button>
-        <button type="button" class="chip" data-days="3" data-emoji="🥛">🥛 Dairy (+3d)</button>
-        <button type="button" class="chip" data-days="5" data-emoji="🍞">🍞 Bakery (+5d)</button>
-        <button type="button" class="chip" data-days="7" data-emoji="🥗">🥗 Produce (+7d)</button>
-        <button type="button" class="chip" data-days="14" data-emoji="🥚">🥚 Eggs (+14d)</button>
-        <button type="button" class="chip" data-days="30" data-emoji="🥫">🥫 Pantry (+30d)</button>
-      </div>
-
-      <div class="date-row">
-        <div class="form-group flex-1">
-          <label for="date">Expiry Date</label>
-          <input id="date" type="date">
+      <!-- All Items List -->
+      <section class="items-section">
+        <div class="section-row-head">
+          <h2>All Items</h2>
+          <span class="sub" id="visibleItemsCount">0 items</span>
         </div>
-        <button id="addBtn" class="btn-primary add-submit-btn">
-          <span class="btn-icon">＋</span> Add Item
-        </button>
-      </div>
-    </section>
-
-    <!-- Items Inventory Section -->
-    <section class="card inventory-card">
-      <div class="inventory-header">
-        <div class="inventory-title-group">
-          <h2>Tracked Items</h2>
-          <span class="item-count-badge" id="totalCount">0</span>
+        <ul id="list" class="wire-item-list"></ul>
+        <div id="emptyState" class="empty-state">
+          <div class="empty-icon">🥬</div>
+          <p class="empty-title">Your fridge is empty!</p>
+          <p class="empty-sub">Tap the <strong>+</strong> button below to add fresh items and sync with your Arduino.</p>
         </div>
-        <button id="clearExpiredBtn" class="btn-sm btn-danger-ghost hidden">Clear Expired</button>
-      </div>
+      </section>
+    </main>
 
-      <!-- Search & Filters -->
-      <div class="filters-row">
-        <input id="searchBar" placeholder="🔍 Search items..." class="search-input">
-        <div class="filter-tabs">
-          <button class="filter-tab active" data-filter="all">All</button>
-          <button class="filter-tab" data-filter="urgent">Urgent</button>
-          <button class="filter-tab" data-filter="warn">Soon</button>
-          <button class="filter-tab" data-filter="safe">Fresh</button>
+    <!-- ==================== SCREEN 2: ADD PRODUCTS (iOS Slide-Up Sheet Overlay) ==================== -->
+    <div id="addSheetBackdrop" class="sheet-backdrop hidden" aria-hidden="true"></div>
+    <aside id="addView" class="add-bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="addSheetTitle">
+      <div class="sheet-grabber-wrap" id="sheetGrabber">
+        <div class="sheet-grabber"></div>
+      </div>
+      <section class="add-screen-card">
+        <div class="section-row-head">
+          <h2 class="screen-title" id="addSheetTitle">Add Items</h2>
+          <button type="button" id="closeAddSheetBtn" class="btn-sm btn-ghost" aria-label="Close">✕</button>
         </div>
-      </div>
 
-      <!-- List -->
-      <ul id="list" class="item-list"></ul>
-      
-      <!-- Empty State -->
-      <div id="emptyState" class="empty-state">
-        <div class="empty-icon">🥬</div>
-        <p class="empty-title">Your fridge is empty!</p>
-        <p class="empty-sub">Add fresh items above to track expiration dates and send live alerts to your Arduino.</p>
-      </div>
-    </section>
-    </div>
-
-    <!-- SuperCook Recipe Finder View -->
-    <div id="recipesView" class="view-panel hidden">
-      <section class="card">
-        <div class="card-header">
-          <span class="card-title">🧺 Ingredients You Have</span>
-          <button type="button" id="cookExpiringBtn" class="btn-sm btn-ghost">🔥 Use Expiring Soon</button>
+        <div class="field-block">
+          <label for="name">Item Name</label>
+          <div class="pill-input-wrap">
+            <span class="emoji-preview" id="emojiPreview">🥩</span>
+            <input id="name" placeholder="Enter Item Name" maxlength="20" autocomplete="off">
+          </div>
         </div>
-        <p class="settings-hint">Click any ingredient from your fridge below (sorted closest to expiry) to find matching SuperCook recipes.</p>
-        <div id="pantryChips" class="chips-container"></div>
-        <div class="recipe-search-row">
-          <input id="recipeQuery" placeholder="Search recipes or ingredient (e.g. steak, pasta, chicken)..." class="search-input">
+
+        <div class="field-block">
+          <label>Category</label>
+          <div class="chips-container" id="presetChips">
+            <button type="button" class="chip active-cat" data-days="2" data-emoji="🥩" data-cat="Meat">🥩 Meat (+2d)</button>
+            <button type="button" class="chip" data-days="2" data-emoji="🐟" data-cat="Seafood">🐟 Seafood (+2d)</button>
+            <button type="button" class="chip" data-days="3" data-emoji="🍲" data-cat="Leftovers">🍲 Leftovers (+3d)</button>
+            <button type="button" class="chip" data-days="5" data-emoji="🥛" data-cat="Dairy">🥛 Dairy (+5d)</button>
+            <button type="button" class="chip" data-days="14" data-emoji="🧀" data-cat="Dairy">🧀 Cheese (+14d)</button>
+            <button type="button" class="chip" data-days="5" data-emoji="🍞" data-cat="Bakery">🍞 Bakery (+5d)</button>
+            <button type="button" class="chip" data-days="7" data-emoji="🥗" data-cat="Produce">🥗 Produce (+7d)</button>
+            <button type="button" class="chip" data-days="7" data-emoji="🍎" data-cat="Fruit">🍎 Fruit (+7d)</button>
+            <button type="button" class="chip" data-days="14" data-emoji="🥚" data-cat="Eggs">🥚 Eggs (+14d)</button>
+            <button type="button" class="chip" data-days="14" data-emoji="🧃" data-cat="Beverages">🧃 Drinks (+14d)</button>
+            <button type="button" class="chip" data-days="30" data-emoji="🥫" data-cat="Pantry">🥫 Pantry (+30d)</button>
+            <button type="button" class="chip" data-days="90" data-emoji="❄️" data-cat="Frozen">❄️ Frozen (+90d)</button>
+          </div>
+        </div>
+
+        <div class="qty-date-row">
+          <div class="field-block qty-col">
+            <label for="quantity">Quantity</label>
+            <input id="quantity" type="number" min="1" max="99" placeholder="e.g. 1" value="1" class="pill-input">
+          </div>
+          <div class="field-block date-col">
+            <label for="date">Expiration Date</label>
+            <input id="date" type="date" class="pill-input">
+          </div>
+        </div>
+
+        <button id="addBtn" class="btn-primary add-fridge-btn">ADD TO MY FRIDGE</button>
+      </section>
+    </aside>
+
+    <!-- ==================== SCREEN 3: RECIPES ==================== -->
+    <main id="recipesView" class="screen-view hidden">
+      <section class="recipes-header-block">
+        <h2>Looking for Ideas?</h2>
+        <p class="sub">We have curated the best recipes for you!</p>
+      </section>
+
+      <section class="pantry-filter-card">
+        <div class="recipe-search-box">
+          <span class="recipe-search-icon" aria-hidden="true">🔍</span>
+          <input id="recipeQuery" placeholder="Search recipes or ingredient..." class="recipe-search-input">
           <button type="button" id="recipeSearchBtn" class="btn-primary recipe-search-btn">Search</button>
         </div>
+        <div class="recipe-quick-modes" role="group" aria-label="Recipe filters">
+          <button type="button" id="matchAllBtn" class="recipe-mode-btn">✨ Explore</button>
+          <button type="button" id="showFavoritesBtn" class="recipe-mode-btn">❤️ Favorites</button>
+        </div>
+        <div class="pantry-section-head" id="pantrySectionHead">
+          <span class="card-title">🧺 Ingredients You Have</span>
+          <button type="button" id="pantryExpandBtn" class="pantry-expand-btn" aria-expanded="false">Expand ▾</button>
+        </div>
+        <div id="pantryChips" class="pantry-grid"></div>
+        <div class="recipe-status-bar">
+          <span id="recipeQueryLabel" class="recipe-status-text">Tap an ingredient above</span>
+          <span class="recipe-count-badge" id="recipeCount">0</span>
+        </div>
       </section>
 
-      <!-- Selected Recipe Detail Card -->
-      <section id="recipeDetailCard" class="card recipe-detail-card hidden"></section>
+      <!-- Recipe Cards Stack -->
+      <div id="recipeResults" class="recipe-stack"></div>
+      <div id="recipeEmptyState" class="empty-state">
+        <div class="empty-icon">🍳</div>
+        <p class="empty-title">Find recipes from your fridge</p>
+        <p class="empty-sub">Tap an ingredient chip above or search any dish (salt &amp; pepper always assumed!).</p>
+      </div>
+    </main>
 
-      <!-- Recipe Results -->
-      <section class="card">
-        <div class="inventory-header">
-          <div class="inventory-title-group">
-            <h2>Recipe Ideas</h2>
-            <span class="item-count-badge" id="recipeCount">0</span>
+    <!-- Recipe Detail Slide-Up Sheet Overlay -->
+    <div id="recipeSheetBackdrop" class="sheet-backdrop hidden" aria-hidden="true"></div>
+    <aside id="recipeDetailCard" class="recipe-detail-sheet" role="dialog" aria-modal="true"></aside>
+
+    <!-- ==================== SCREEN 4: PROFILE ==================== -->
+    <main id="profileView" class="screen-view hidden">
+      <section class="profile-hero">
+        <button type="button" id="profileAvatarBtn" class="profile-avatar" title="Tap to change avatar" aria-label="Change profile avatar">
+          <span id="profileAvatarEmoji">🥑</span>
+          <span class="avatar-edit-dot" aria-hidden="true">✎</span>
+        </button>
+        <div class="profile-meta">
+          <h2 id="profileDisplayName">Main Fridge!</h2>
+          <p class="sub" id="profileRepoInfo">yogurtbelly/SpoilerAlert</p>
+          <p class="sub" id="profilePathInfo">File: items.json</p>
+          <p class="machine-sub"><strong>[Arduino UNO R4 WiFi]</strong></p>
+        </div>
+      </section>
+
+      <!-- Stats Card & Sustainability Impact (No Money Metric) -->
+      <section class="profile-stat-card">
+        <div class="stat-big-num" id="consumedCount">0</div>
+        <div class="stat-caption">ITEMS TRACKED &amp; CONSUMED EFFECTIVELY</div>
+        <div class="profile-stat-subgrid">
+          <div class="profile-substat">
+            <span class="substat-val" id="wasteScorePct">100%</span>
+            <span class="substat-lbl">Rescue Rate</span>
           </div>
-          <span id="recipeQueryLabel" class="sub">Powered by Forkify</span>
-        </div>
-        <div id="recipeResults" class="recipe-grid"></div>
-        <div id="recipeEmptyState" class="empty-state">
-          <div class="empty-icon">🍳</div>
-          <p class="empty-title">Find recipes from your fridge</p>
-          <p class="empty-sub">Tap an ingredient chip above or search any dish to see what you can cook right now.</p>
+          <div class="profile-substat">
+            <span class="substat-val" id="foodWeightSaved">0.0 kg</span>
+            <span class="substat-lbl">Waste Prevented</span>
+          </div>
         </div>
       </section>
-    </div>
 
-    <!-- Footer -->
-    <footer class="app-footer">
-      <p>Spoiler Alert IoT • Connected via GitHub REST API</p>
-    </footer>
+      <!-- Streak Summary Card (Duolingo Style + Real Data) -->
+      <section class="card profile-streak-card" id="profileStreakCard">
+        <div class="streak-hero">
+          <svg class="streak-flame-svg" viewBox="0 0 100 112" aria-hidden="true">
+            <defs>
+              <linearGradient id="streakInnerGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stop-color="#ff2e63"></stop>
+                <stop offset="55%" stop-color="#ff5e1a"></stop>
+                <stop offset="100%" stop-color="#ff9900"></stop>
+              </linearGradient>
+            </defs>
+            <ellipse cx="50" cy="103" rx="28" ry="6.5" fill="rgba(250, 204, 21, 0.35)"></ellipse>
+            <path d="M51 7 C47 22, 23 35, 21 61 C19 82, 34 98, 52 98 C72 98, 84 82, 82 59 C81 42, 70 30, 62 24 C63 34, 59 38, 56 38 C59 27, 56 15, 51 7 Z" fill="#ffd000"></path>
+            <path d="M52 24 C45 36, 31 46, 30 64 C29 80, 40 91, 52 91 C65 91, 74 79, 73 62 C72 50, 65 41, 58 36 C59 42, 56 46, 53 46 C55 39, 54 30, 52 24 Z" fill="url(#streakInnerGrad)"></path>
+            <path d="M51 50 C45 57, 40 64, 41 72 C42 79, 46 83, 52 83 C58 83, 62 79, 62 71 C62 63, 57 56, 51 50 Z" fill="#fffaf0"></path>
+          </svg>
+          <div class="streak-hero-num" id="streakHeroNum">0</div>
+          <div class="streak-hero-unit">day streak</div>
+        </div>
+
+        <div id="streakWeekStrip" class="streak-week-strip" aria-label="7-day activity tracker"></div>
+        <p class="streak-caption" id="streakCaption">Check in today to start your streak!</p>
+
+        <div class="streak-summary-grid">
+          <div class="streak-stat-box">
+            <span class="streak-stat-val" id="streakCurrent">0 days</span>
+            <span class="streak-stat-lbl">Current Streak</span>
+          </div>
+          <div class="streak-stat-box">
+            <span class="streak-stat-val" id="streakLongest">0 days</span>
+            <span class="streak-stat-lbl">Longest Streak</span>
+          </div>
+          <div class="streak-stat-box">
+            <span class="streak-stat-val" id="streakMonth">0 days</span>
+            <span class="streak-stat-lbl">Days Logged This Month</span>
+          </div>
+          <div class="streak-stat-box">
+            <span class="streak-stat-val" id="streakWeek">0/7</span>
+            <span class="streak-stat-lbl">This Week</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- My Alerter (Arduino Hardware Live Status) -->
+      <section class="my-alerter-card">
+        <div class="alerter-info">
+          <h3>My Alerter</h3>
+          <p id="arduinoStatusText">Checking items...</p>
+          <p id="arduinoDetail">NTP Date Synced • Wi-Fi</p>
+        </div>
+      </section>
+
+      <!-- Pantry Staples (counted as always on hand in Recipes) -->
+      <section class="card profile-feature-card">
+        <div class="card-header">
+          <span class="card-title">🧂 My Pantry Staples</span>
+          <span class="sub" style="font-size:0.72rem;">Counted ready in recipes</span>
+        </div>
+        <div id="pantryStaplesGrid" class="chips-container"></div>
+      </section>
+
+      <!-- Dietary & Recipe Preferences -->
+      <section class="card profile-feature-card">
+        <div class="card-header">
+          <span class="card-title">🥗 Dietary &amp; Recipe Filters</span>
+          <span class="sub" style="font-size:0.72rem;">Auto-filters Recipes tab</span>
+        </div>
+        <div id="dietPrefsGrid" class="chips-container"></div>
+      </section>
+
+      <!-- Quick Shopping / Restock List -->
+      <section class="card profile-feature-card" id="shoppingListCard">
+        <div class="card-header">
+          <span class="card-title">🛒 Quick Shopping List</span>
+          <span class="recipe-count-badge" id="shoppingCountBadge">0</span>
+        </div>
+        <div class="shopping-row">
+          <input id="shoppingInput" class="pill-search-input" placeholder="Add missing item (e.g. Milk)..." maxlength="30">
+          <button type="button" id="addShoppingBtn" class="btn-primary recipe-search-btn">Add</button>
+        </div>
+        <ul id="shoppingList" class="shopping-list"></ul>
+      </section>
+
+      <!-- Account Switcher -->
+      <section class="profile-actions-card">
+        <label for="accountSelect" class="sub" style="font-weight:700;">Active Fridge Account</label>
+        <select id="accountSelect" class="pill-select"></select>
+        <button type="button" id="toggleSettingsBtn" class="btn-secondary-pill">SWITCH ACCOUNT / CLOUD SETTINGS</button>
+        <button type="button" id="logoutBtn" class="btn-text-danger">LOG OUT (CLEAR TOKEN)</button>
+      </section>
+
+      <!-- GitHub Settings & Add Account Drawer -->
+      <section id="settingsSection" class="settings-card hidden">
+        <div class="settings-header">
+          <h3>Account &amp; GitHub Cloud</h3>
+          <span class="close-settings" id="closeSettingsBtn">&times;</span>
+        </div>
+        <p class="settings-hint">Main Fridge syncs to <code>items.json</code>; extra accounts sync to <code>profiles/&lt;name&gt;.json</code>.</p>
+
+        <div class="account-manager">
+          <label for="newAccountName">Create New Account / Fridge</label>
+          <div class="account-add-row">
+            <input id="newAccountName" placeholder="e.g. Hans, Dorm, Mom" maxlength="20" autocomplete="off">
+            <button type="button" id="addAccountBtn" class="btn-outline btn-sm-pad">＋ Add</button>
+            <button type="button" id="deleteAccountBtn" class="btn-sm btn-danger-ghost hidden">Delete</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="owner">GitHub Username</label>
+          <input id="owner" placeholder="e.g. yogurtbelly" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="repo">Repository Name</label>
+          <input id="repo" placeholder="e.g. SpoilerAlert" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="token">Personal Access Token</label>
+          <div class="input-with-action">
+            <input id="token" type="password" placeholder="ghp_..." autocomplete="off">
+            <button type="button" id="toggleTokenVisibility" class="btn-sm btn-ghost">Show</button>
+          </div>
+        </div>
+        <div class="settings-actions">
+          <button id="saveSettings" class="btn-primary">Save Settings</button>
+          <button id="testConnection" class="btn-outline">Test Connection</button>
+        </div>
+      </section>
+    </main>
   </div>
+
+  <!-- Floating Bottom Navbar (WebGL Liquid Glass + Fallback) -->
+  <nav class="floating-navbar" aria-label="Bottom Navigation">
+    <canvas id="navGlassCanvas" class="nav-webgl-canvas" aria-hidden="true"></canvas>
+    <div class="nav-pill" id="navPill">
+      <div class="nav-pill-glass" id="navPillGlass"></div>
+      <div class="nav-glass-indicator" id="navGlassIndicator"></div>
+      <button type="button" class="nav-btn active" data-screen="homeView" data-idx="0" title="Fridge" aria-label="Fridge"><span class="nav-icon">🏠</span><span class="nav-label">Fridge</span></button>
+      <button type="button" class="nav-btn" data-screen="recipesView" data-idx="1" title="Recipes" aria-label="Recipes"><span class="nav-icon">🍳</span><span class="nav-label">Recipes</span></button>
+      <button type="button" class="nav-btn" data-screen="profileView" data-idx="2" title="Profile" aria-label="Profile"><span class="nav-icon">👤</span><span class="nav-label">Profile</span></button>
+    </div>
+    <button type="button" id="navAddBtn" class="nav-add-fab" data-screen="addView" title="Add Item" aria-label="Add Item">＋</button>
+  </nav>
 
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container"></div>
 
+  <!-- Inline SVG Liquid Glass Filters (populated dynamically to match exact pill/lens/FAB dimensions) -->
+  <svg id="liquidGlassSvg" width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="lg-pill" color-interpolation-filters="sRGB"></filter>
+      <filter id="lg-indicator" color-interpolation-filters="sRGB"></filter>
+      <filter id="lg-fab" color-interpolation-filters="sRGB"></filter>
+    </defs>
+  </svg>
+
+  <script src="displacement-utils.js"></script>
+  <script src="liquid-glass-gl.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

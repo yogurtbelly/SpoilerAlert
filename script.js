@@ -44,6 +44,7 @@ let sha = null;
 let currentFilter = 'all';
 let searchQuery = '';
 let selectedPantryQuery = '';
+let selectedPantryQueries = [];
 let lastRecipes = [];
 
 // Food emoji dictionary for smart auto-detection
@@ -68,6 +69,309 @@ function getEmojiForName(name) {
   return '🍽️';
 }
 
+function detectCategory(item) {
+  if (item && item.category) return item.category;
+  const n = ((item && item.name) || '').toLowerCase();
+  if (/milk|yogurt|cheese|butter|cream/.test(n)) return 'Dairy';
+  if (/meat|beef|steak|chicken|pork|bacon|fish|salmon|tuna|shrimp/.test(n)) return 'Meat';
+  if (/bread|toast|bagel|croissant|sandwich|cake|cookie/.test(n)) return 'Bakery';
+  if (/egg/.test(n)) return 'Eggs';
+  if (/rice|pasta|soup|pizza|wine|beer|juice|can/.test(n)) return 'Pantry';
+  return 'Produce';
+}
+
+let selectedAddCategory = 'Meat';
+let consumedCount = parseInt(localStorage.getItem('sa_consumed_count') || '0', 10) || 0;
+let wastedCount = parseInt(localStorage.getItem('sa_wasted_count') || '0', 10) || 0;
+
+const AVATAR_CHOICES = ['🥑', '🧑‍🍳', '🧊', '🍱', '🍓', '🥩', '🥛', '🍳'];
+let profileAvatars = {};
+try {
+  profileAvatars = JSON.parse(localStorage.getItem('sa_profile_avatars') || '{}') || {};
+} catch (_) {
+  profileAvatars = {};
+}
+
+function getProfileAvatar() {
+  return profileAvatars[activeProfileId] || '🥑';
+}
+
+function cycleProfileAvatar() {
+  const cur = getProfileAvatar();
+  const next = AVATAR_CHOICES[(AVATAR_CHOICES.indexOf(cur) + 1) % AVATAR_CHOICES.length];
+  profileAvatars[activeProfileId] = next;
+  localStorage.setItem('sa_profile_avatars', JSON.stringify(profileAvatars));
+  if ($('profileAvatarEmoji')) $('profileAvatarEmoji').textContent = next;
+}
+
+function toLocalIsoDate(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function isoDateToDayNumber(iso) {
+  const parts = String(iso || '').split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  return Math.round(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+}
+
+const STREAK_STORAGE_KEY = 'sa_real_streak_dates';
+let streakDates = [];
+try {
+  const savedStreak = JSON.parse(localStorage.getItem(STREAK_STORAGE_KEY) || '[]');
+  if (Array.isArray(savedStreak)) {
+    streakDates = Array.from(new Set(savedStreak.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)))).sort();
+  }
+} catch (_) {
+  streakDates = [];
+}
+
+function computeStreakStats(dates, referenceDate = new Date()) {
+  const dateSet = new Set((dates || []).filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)));
+  const today = new Date(referenceDate);
+  today.setHours(0, 0, 0, 0);
+  const todayStr = toLocalIsoDate(today);
+
+  let currentStreak = 0;
+  const cursor = new Date(today);
+  if (!dateSet.has(todayStr)) cursor.setDate(cursor.getDate() - 1);
+  while (dateSet.has(toLocalIsoDate(cursor))) {
+    currentStreak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  const dayNums = Array.from(dateSet).map(isoDateToDayNumber).filter(n => n !== null).sort((a, b) => a - b);
+  let longestStreak = 0;
+  let run = 0;
+  for (let i = 0; i < dayNums.length; i++) {
+    run = (i > 0 && dayNums[i] === dayNums[i - 1] + 1) ? run + 1 : 1;
+    if (run > longestStreak) longestStreak = run;
+  }
+
+  const monthPrefix = todayStr.slice(0, 7);
+  let monthCount = 0;
+  dateSet.forEach(s => {
+    if (s.startsWith(monthPrefix)) monthCount++;
+  });
+
+  // Real count of logged days across the trailing 7-day window ending today
+  let weekCount = 0;
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    if (dateSet.has(toLocalIsoDate(d))) weekCount++;
+  }
+
+  // Build 7-day visual strip anchored so current consecutive streak starts cleanly on the left
+  const dayNames = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const startOffset = currentStreak > 0 ? ((currentStreak - 1) % 7) : 0;
+  const rawWeekDays = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - startOffset + i);
+    const iso = toLocalIsoDate(d);
+    rawWeekDays.push({
+      iso,
+      letter: dayNames[d.getDay()],
+      logged: dateSet.has(iso),
+      isToday: iso === todayStr
+    });
+  }
+
+  const weekDays = rawWeekDays.map((day, idx) => {
+    let runClass = '';
+    if (day.logged) {
+      const prevLogged = idx > 0 && rawWeekDays[idx - 1].logged;
+      const nextLogged = idx < 6 && rawWeekDays[idx + 1].logged;
+      if (prevLogged && nextLogged) runClass = 'run-mid';
+      else if (!prevLogged && nextLogged) runClass = 'run-start';
+      else if (prevLogged && !nextLogged) runClass = 'run-end';
+      else runClass = 'run-single';
+    }
+    return { ...day, runClass };
+  });
+
+  return {
+    activeToday: dateSet.has(todayStr),
+    currentStreak,
+    longestStreak,
+    monthCount,
+    weekCount,
+    weekDays
+  };
+}
+
+function renderStreakSummary() {
+  const stats = computeStreakStats(streakDates);
+  if ($('streakHeroNum')) $('streakHeroNum').textContent = stats.currentStreak;
+  if ($('streakCurrent')) $('streakCurrent').textContent = `${stats.currentStreak} day${stats.currentStreak === 1 ? '' : 's'}`;
+  if ($('streakLongest')) $('streakLongest').textContent = `${stats.longestStreak} day${stats.longestStreak === 1 ? '' : 's'}`;
+  if ($('streakMonth')) $('streakMonth').textContent = `${stats.monthCount} day${stats.monthCount === 1 ? '' : 's'}`;
+  if ($('streakWeek')) $('streakWeek').textContent = `${stats.weekCount}/7`;
+
+  const capEl = $('streakCaption');
+  if (capEl) {
+    if (stats.currentStreak >= 2) {
+      capEl.innerHTML = `You earned a <span class="streak-highlight">Perfect Streak</span> for logging ${stats.currentStreak} days in a row!`;
+    } else if (stats.currentStreak === 1) {
+      capEl.innerHTML = `You started a <span class="streak-highlight">Fresh Streak</span> today — log again tomorrow!`;
+    } else {
+      capEl.textContent = 'Add or use an item today to start your streak!';
+    }
+  }
+
+  const strip = $('streakWeekStrip');
+  if (strip) {
+    strip.innerHTML = stats.weekDays.map(d => `
+      <div class="streak-day-col" title="${escapeHtml(d.iso)}">
+        <span class="streak-day-name${d.isToday ? ' today' : ''}">${d.letter}</span>
+        <div class="streak-track-cell">
+          ${d.logged
+            ? `<div class="streak-pill-seg logged ${d.runClass}"></div><span class="streak-check">✓</span>`
+            : `<span class="streak-dot-unlogged"></span>`}
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+function recordDailyStreakCheckIn() {
+  const todayStr = toLocalIsoDate(new Date());
+  if (!streakDates.includes(todayStr)) {
+    streakDates.push(todayStr);
+    streakDates = Array.from(new Set(streakDates)).sort();
+    try {
+      localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(streakDates));
+    } catch (_) {}
+  }
+  renderStreakSummary();
+}
+
+async function syncRealStreakFromGitHub() {
+  if (!cfg.owner || !cfg.repo) return;
+  try {
+    const path = getActiveProfile().path;
+    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/commits?path=${encodeURIComponent(path)}&per_page=100`;
+    const reqHeaders = cfg.token ? headers() : { Accept: 'application/vnd.github+json' };
+    const r = await fetch(url, { headers: reqHeaders, cache: 'no-store' });
+    if (!r.ok) return;
+    const commits = await r.json();
+    if (!Array.isArray(commits)) return;
+
+    let added = false;
+    commits.forEach(c => {
+      const ts = c.commit?.author?.date || c.commit?.committer?.date;
+      if (!ts) return;
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return;
+      const iso = toLocalIsoDate(d);
+      if (!streakDates.includes(iso)) {
+        streakDates.push(iso);
+        added = true;
+      }
+    });
+    if (added) {
+      streakDates = Array.from(new Set(streakDates)).sort();
+      localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(streakDates));
+      renderStreakSummary();
+    }
+  } catch (_) {}
+}
+
+function updateImpactStatsUI() {
+  if ($('consumedCount')) $('consumedCount').textContent = consumedCount;
+  const total = consumedCount + wastedCount;
+  const rescuePct = total > 0 ? Math.round((consumedCount / total) * 100) : 100;
+  if ($('wasteScorePct')) $('wasteScorePct').textContent = `${rescuePct}%`;
+  if ($('foodWeightSaved')) $('foodWeightSaved').textContent = `${(consumedCount * 0.35).toFixed(1)} kg`;
+  recordDailyStreakCheckIn();
+}
+
+function bumpConsumedCount(delta = 1) {
+  consumedCount += delta;
+  localStorage.setItem('sa_consumed_count', String(consumedCount));
+  updateImpactStatsUI();
+}
+
+function bumpWastedCount(delta = 1) {
+  wastedCount += delta;
+  localStorage.setItem('sa_wasted_count', String(wastedCount));
+  updateImpactStatsUI();
+}
+
+const NAV_SCREENS = ['homeView', 'recipesView', 'profileView'];
+
+function moveNavIndicatorToIndex(idx, scaleBoost = false) {
+  const pill = $('navPill');
+  const ind = $('navGlassIndicator');
+  if (!pill || !ind) return;
+  const slotW = (pill.clientWidth - 18) / 3;
+  const x = idx * (slotW + 4);
+  ind.style.transform = scaleBoost
+    ? `translateX(${x}px) scale(1.1, 1.12)`
+    : `translateX(${x}px) scale(1)`;
+}
+
+function showScreen(screenId) {
+  NAV_SCREENS.forEach(id => {
+    const el = $(id);
+    if (el) el.classList.toggle('hidden', id !== screenId);
+  });
+
+  const activeIdx = Math.max(0, NAV_SCREENS.indexOf(screenId));
+  document.querySelectorAll('.nav-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i === activeIdx);
+  });
+  moveNavIndicatorToIndex(activeIdx, false);
+
+  if (screenId === 'recipesView') {
+    renderPantryChips();
+    if (items.length > 0 && $('recipeResults')?.children.length === 0) {
+      findRecipesWithAllFridge();
+    }
+  }
+  window.LiquidGlassJS?.refresh();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openAddSheet() {
+  const sheet = $('addView');
+  const backdrop = $('addSheetBackdrop');
+  const addFab = $('navAddBtn');
+  if (!sheet || !backdrop) return;
+
+  backdrop.classList.remove('hidden');
+  void backdrop.offsetWidth;
+  backdrop.classList.add('open');
+  sheet.style.transform = '';
+  sheet.classList.add('open');
+  if (addFab) addFab.classList.add('active');
+
+  setTimeout(() => {
+    if ($('name')) $('name').focus();
+  }, 220);
+}
+
+function closeAddSheet() {
+  const sheet = $('addView');
+  const backdrop = $('addSheetBackdrop');
+  const addFab = $('navAddBtn');
+  if (!sheet || !backdrop) return;
+
+  sheet.style.transform = '';
+  sheet.classList.remove('open');
+  backdrop.classList.remove('open');
+  if (addFab) addFab.classList.remove('active');
+  setTimeout(() => {
+    if (!sheet.classList.contains('open')) {
+      backdrop.classList.add('hidden');
+    }
+  }, 300);
+}
+
 // GitHub API Endpoints
 const api = () => `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${getActiveProfile().path}`;
 const headers = () => ({
@@ -90,18 +394,24 @@ function showToast(text, type = 'info') {
   }, 3200);
 }
 
-// Update connection status header
+// Update connection status & active profile labels
 function updateConnectionStatus(isOnline, text = '') {
   const dot = $('statusDot');
   const label = $('repoLabel');
   const prof = getActiveProfile();
   if (isOnline) {
     dot.className = 'status-dot online';
-    label.textContent = `${cfg.owner}/${cfg.repo} • ${prof.name}`;
+    label.textContent = `${prof.name} • ${cfg.repo}`;
   } else {
     dot.className = 'status-dot error';
-    label.textContent = text || 'Disconnected from GitHub';
+    label.textContent = text || 'Disconnected';
   }
+  if ($('homeGreetingName')) $('homeGreetingName').textContent = `${prof.name}!`;
+  if ($('profileDisplayName')) $('profileDisplayName').textContent = `${prof.name}!`;
+  if ($('profileRepoInfo')) $('profileRepoInfo').textContent = `${cfg.owner}/${cfg.repo}`;
+  if ($('profilePathInfo')) $('profilePathInfo').textContent = `File: ${prof.path}`;
+  if ($('profileAvatarEmoji')) $('profileAvatarEmoji').textContent = getProfileAvatar();
+  updateImpactStatsUI();
 }
 
 // Populate Account Selector & Settings Form
@@ -130,6 +440,7 @@ function switchAccount(profileId) {
   items = [];
   sha = null;
   selectedPantryQuery = '';
+  selectedPantryQueries = [];
   renderAccountSelect();
   render();
   load();
@@ -207,8 +518,10 @@ async function testConnection() {
 // Load items from GitHub
 async function load() {
   if (!cfg.owner || !cfg.repo || !cfg.token) {
+    showScreen('profileView');
     $('settingsSection').classList.remove('hidden');
     updateConnectionStatus(false, 'Setup required');
+    syncRealStreakFromGitHub();
     return;
   }
 
@@ -230,6 +543,7 @@ async function load() {
     }
     render();
     updateArduinoHardwarePreview();
+    syncRealStreakFromGitHub();
   } catch (e) {
     updateConnectionStatus(false, 'Sync Error: ' + e.message);
     showToast('Failed to load items: ' + e.message, 'error');
@@ -330,14 +644,14 @@ function updateArduinoHardwarePreview() {
   const statusText = $('arduinoStatusText');
   const detailText = $('arduinoDetail');
 
-  ledGreen.classList.remove('active');
-  ledYellow.classList.remove('active');
-  ledRed.classList.remove('active');
+  ledGreen?.classList.remove('active');
+  ledYellow?.classList.remove('active');
+  ledRed?.classList.remove('active');
 
   if (items.length === 0) {
-    ledGreen.classList.add('active');
-    statusText.textContent = '🟢 Safe: Inventory is empty';
-    detailText.textContent = 'Wi-Fi: HyoBiznet • Polling every 60s';
+    ledGreen?.classList.add('active');
+    if (statusText) statusText.textContent = '🟢 Safe: Inventory is empty';
+    if (detailText) detailText.textContent = 'Wi-Fi: HyoBiznet • Polling every 60s';
     return;
   }
 
@@ -353,17 +667,17 @@ function updateArduinoHardwarePreview() {
   });
 
   if (expiredCount > 0) {
-    ledRed.classList.add('active');
-    statusText.textContent = `🔴 RED ALERT: ${expiredCount} item(s) urgent/spoiled!`;
-    detailText.textContent = `Buzzer active • ${warnCount} warning • ${safeCount} fresh`;
+    ledRed?.classList.add('active');
+    if (statusText) statusText.textContent = `🔴 RED ALERT: ${expiredCount} item(s) urgent/spoiled!`;
+    if (detailText) detailText.textContent = `Buzzer active • ${warnCount} warning • ${safeCount} fresh`;
   } else if (warnCount > 0) {
-    ledYellow.classList.add('active');
-    statusText.textContent = `🟡 WARNING: ${warnCount} item(s) expiring in 2-3 days`;
-    detailText.textContent = `Yellow LED lit • ${safeCount} fresh`;
+    ledYellow?.classList.add('active');
+    if (statusText) statusText.textContent = `🟡 WARNING: ${warnCount} item(s) expiring in 2-3 days`;
+    if (detailText) detailText.textContent = `Yellow LED lit • ${safeCount} fresh`;
   } else {
-    ledGreen.classList.add('active');
-    statusText.textContent = `🟢 ALL CLEAR: All ${safeCount} item(s) fresh`;
-    detailText.textContent = 'Green LED lit • Arduino safe status';
+    ledGreen?.classList.add('active');
+    if (statusText) statusText.textContent = `🟢 ALL CLEAR: All ${safeCount} item(s) fresh`;
+    if (detailText) detailText.textContent = 'Green LED lit • Arduino safe status';
   }
 }
 
@@ -372,10 +686,11 @@ function initPresets() {
   const chips = document.querySelectorAll('.chip');
   chips.forEach(chip => {
     chip.onclick = () => {
-      chips.forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
+      chips.forEach(c => c.classList.remove('active-cat'));
+      chip.classList.add('active-cat');
+      selectedAddCategory = chip.dataset.cat || 'Produce';
 
-      const days = parseInt(chip.dataset.days);
+      const days = parseInt(chip.dataset.days, 10);
       const d = new Date();
       d.setDate(d.getDate() + days);
       $('date').value = d.toLocaleDateString('en-CA');
@@ -392,10 +707,12 @@ function initPresets() {
 async function addItem() {
   const nameInput = $('name');
   const dateInput = $('date');
-  const addBtn = $('addBtn');
+  const qtyInput  = $('quantity');
+  const addBtn    = $('addBtn');
 
   const name = nameInput.value.trim();
   const date = dateInput.value;
+  const qty  = Math.max(1, parseInt(qtyInput?.value || '1', 10) || 1);
 
   if (!name) {
     showToast('Please enter an item name', 'error');
@@ -409,31 +726,43 @@ async function addItem() {
   }
 
   addBtn.disabled = true;
-  addBtn.innerHTML = 'Saving...';
+  addBtn.textContent = 'SAVING...';
 
-  items.push({ name: name.slice(0, 20), expiry: date });
+  const newItem = { name: name.slice(0, 20), expiry: date };
+  if (qty > 1) newItem.qty = qty;
+  if (selectedAddCategory) newItem.category = selectedAddCategory;
+
+  items.push(newItem);
   items.sort((a, b) => a.expiry.localeCompare(b.expiry));
 
   try {
     await save(`Add item: ${name}`);
     nameInput.value = '';
     dateInput.value = '';
-    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    if (qtyInput) qtyInput.value = '1';
     $('emojiPreview').textContent = '🥑';
     render();
+    recordDailyStreakCheckIn();
     showToast(`Added ${name}! Arduino will update.`, 'success');
+    closeAddSheet();
+    showScreen('homeView');
   } catch (e) {
     showToast('Save failed: ' + e.message, 'error');
     load();
   } finally {
     addBtn.disabled = false;
-    addBtn.innerHTML = '<span class="btn-icon">＋</span> Add Item';
+    addBtn.textContent = 'ADD TO MY FRIDGE';
   }
 }
 
 // Remove single item
 async function removeItem(index) {
   const [removed] = items.splice(index, 1);
+  if (removed && getDaysRemaining(removed.expiry) < 0) {
+    bumpWastedCount(1);
+  } else {
+    bumpConsumedCount(1);
+  }
   render();
   updateArduinoHardwarePreview();
 
@@ -454,6 +783,7 @@ async function clearExpired() {
 
   if (removedCount === 0) return;
 
+  bumpWastedCount(removedCount);
   render();
   updateArduinoHardwarePreview();
   try {
@@ -465,6 +795,35 @@ async function clearExpired() {
   }
 }
 
+// Update the "How is My Fridge Doing?" summary card
+function updateSummaryCard() {
+  let cFresh = 0, cWarn = 0, cDanger = 0, cExpired = 0;
+  items.forEach(item => {
+    const d = getDaysRemaining(item.expiry);
+    if (d < 0) cExpired++;
+    else if (d <= 1) cDanger++;
+    else if (d <= 3) cWarn++;
+    else cFresh++;
+  });
+
+  if ($('countFresh'))   $('countFresh').textContent = cFresh;
+  if ($('countWarn'))    $('countWarn').textContent = cWarn;
+  if ($('countDanger'))  $('countDanger').textContent = cDanger;
+  if ($('countExpired')) $('countExpired').textContent = cExpired;
+
+  const tot = Math.max(1, items.length);
+  const setSeg = (id, count) => {
+    const el = $(id);
+    if (!el) return;
+    el.style.display = count > 0 ? 'block' : 'none';
+    el.style.width = `${(count / tot) * 100}%`;
+  };
+  setSeg('segFresh', cFresh);
+  setSeg('segWarn', cWarn);
+  setSeg('segDanger', cDanger);
+  setSeg('segExpired', cExpired);
+}
+
 // Render the inventory list
 function render() {
   const list = $('list');
@@ -474,8 +833,7 @@ function render() {
 
   list.innerHTML = '';
   totalCountBadge.textContent = items.length;
-  const tabCount = $('fridgeTabCount');
-  if (tabCount) tabCount.textContent = items.length;
+  updateSummaryCard();
   renderPantryChips();
 
   const expiredItems = items.filter(i => getDaysRemaining(i.expiry) <= 0);
@@ -504,6 +862,10 @@ function render() {
     visibleItems = visibleItems.filter(i => getDaysRemaining(i.expiry) > 3);
   }
 
+  if ($('visibleItemsCount')) {
+    $('visibleItemsCount').textContent = `${visibleItems.length} item${visibleItems.length === 1 ? '' : 's'}`;
+  }
+
   if (visibleItems.length === 0) {
     emptyState.classList.remove('hidden');
   } else {
@@ -514,49 +876,161 @@ function render() {
     const days = getDaysRemaining(item.expiry);
     const li = document.createElement('li');
 
-    let stateClass = 'state-safe';
     let pillClass = 'pill-safe';
+    let ringColor = '#10b981';
+    let ringPct   = Math.min(100, Math.max(18, days * 12));
     let badgeText = `${days}d left`;
 
     if (days < 0) {
-      stateClass = 'state-urgent';
       pillClass = 'pill-urgent';
-      badgeText = `Expired (${Math.abs(days)}d ago)`;
+      ringColor = '#dc2626';
+      ringPct   = 100;
+      badgeText = `Expired (${Math.abs(days)}d)`;
     } else if (days === 0) {
-      stateClass = 'state-urgent';
       pillClass = 'pill-urgent';
-      badgeText = 'Expires Today';
+      ringColor = '#ef4444';
+      ringPct   = 15;
+      badgeText = 'Today';
     } else if (days === 1) {
-      stateClass = 'state-urgent';
       pillClass = 'pill-urgent';
-      badgeText = '1 day left';
+      ringColor = '#ef4444';
+      ringPct   = 25;
+      badgeText = '1d left';
     } else if (days <= 3) {
-      stateClass = 'state-warn';
       pillClass = 'pill-warn';
-      badgeText = `${days} days left`;
+      ringColor = '#f59e0b';
+      ringPct   = Math.min(60, days * 18);
+      badgeText = `${days}d left`;
     }
 
-    li.className = `item-card ${stateClass}`;
+    li.className = 'wire-swipe-item';
 
     const emoji = getEmojiForName(item.name);
+    const catName = detectCategory(item);
+    const qtyTag = (item.qty && item.qty > 1) ? ` <span style="color:#6b7280;font-weight:600;">×${item.qty}</span>` : '';
 
     li.innerHTML = `
-      <div class="item-main">
-        <span class="item-emoji">${emoji}</span>
-        <div class="item-details">
-          <span class="item-name">${escapeHtml(item.name)}</span>
-          <span class="item-date">Expires: ${item.expiry}</span>
+      <button type="button" class="swipe-delete-action" title="Delete ${escapeHtml(item.name)}" aria-label="Delete ${escapeHtml(item.name)}">
+        <svg viewBox="0 0 24 24">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+          <path d="M10 11v6"></path>
+          <path d="M14 11v6"></path>
+          <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+        </svg>
+      </button>
+      <div class="wire-item-row">
+        <div class="wire-item-left">
+          <div class="ring-avatar" style="--ring-color:${ringColor};--ring-pct:${ringPct}%">
+            <div class="ring-inner">${emoji}</div>
+          </div>
+          <div class="wire-item-info">
+            <span class="wire-item-name">${escapeHtml(item.name)}${qtyTag}</span>
+            <div class="wire-item-meta">
+              <span class="cat-mini-pill">${escapeHtml(catName)}</span>
+              <span class="wire-item-date">${item.expiry}</span>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="item-right">
-        <span class="expiry-pill ${pillClass}">${badgeText}</span>
-        <button class="delete-btn" title="Remove item" aria-label="Delete">✕</button>
+        <div class="wire-item-right">
+          <span class="days-pill ${pillClass}">${badgeText}</span>
+        </div>
       </div>
     `;
 
-    li.querySelector('.delete-btn').onclick = () => removeItem(item.originalIndex);
+    const rowCard = li.querySelector('.wire-item-row');
+    const delAction = li.querySelector('.swipe-delete-action');
+    attachSwipeDeleteHandlers(rowCard, delAction, () => removeItem(item.originalIndex));
     list.appendChild(li);
   });
+}
+
+let openSwipeRow = null;
+function attachSwipeDeleteHandlers(rowCard, delAction, onDelete) {
+  const MAX_SWIPE = 84;
+  let startX = 0;
+  let startY = 0;
+  let baseOffset = 0;
+  let currentOffset = 0;
+  let isPointerDown = false;
+  let isHorizontalSwipe = false;
+
+  const setOffset = (x) => {
+    currentOffset = Math.max(-MAX_SWIPE, Math.min(0, x));
+    rowCard.style.transform = `translateX(${currentOffset}px)`;
+    rowCard.parentElement?.classList.toggle('swipe-active', currentOffset < -1);
+  };
+
+  const closeRow = () => {
+    rowCard.classList.remove('dragging');
+    setOffset(0);
+    if (openSwipeRow === rowCard) openSwipeRow = null;
+  };
+
+  const openRow = () => {
+    if (openSwipeRow && openSwipeRow !== rowCard && openSwipeRow._closeSwipe) {
+      openSwipeRow._closeSwipe();
+    }
+    rowCard.classList.remove('dragging');
+    setOffset(-MAX_SWIPE);
+    openSwipeRow = rowCard;
+  };
+
+  rowCard._closeSwipe = closeRow;
+
+  rowCard.addEventListener('pointerdown', e => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    isPointerDown = true;
+    isHorizontalSwipe = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    baseOffset = (openSwipeRow === rowCard) ? -MAX_SWIPE : 0;
+    rowCard.classList.add('dragging');
+    if (rowCard.setPointerCapture) {
+      try { rowCard.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+
+  rowCard.addEventListener('pointermove', e => {
+    if (!isPointerDown) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (!isHorizontalSwipe) {
+      if (Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
+        isHorizontalSwipe = true;
+      } else if (Math.abs(dy) > 10) {
+        isPointerDown = false;
+        rowCard.classList.remove('dragging');
+        return;
+      }
+    }
+    if (isHorizontalSwipe) {
+      setOffset(baseOffset + dx);
+    }
+  });
+
+  const finishSwipe = () => {
+    if (!isPointerDown) return;
+    isPointerDown = false;
+    if (!isHorizontalSwipe && baseOffset < 0) {
+      // Tapping an already-open card closes it
+      closeRow();
+      return;
+    }
+    if (currentOffset <= -38) {
+      openRow();
+    } else {
+      closeRow();
+    }
+  };
+
+  rowCard.addEventListener('pointerup', finishSwipe);
+  rowCard.addEventListener('pointercancel', finishSwipe);
+
+  delAction.onclick = e => {
+    e.stopPropagation();
+    onDelete();
+  };
 }
 
 function escapeHtml(text) {
@@ -577,32 +1051,355 @@ $('name').addEventListener('input', e => {
 });
 
 // ==========================================
-// SuperCook / Forkify v2 Recipe Finder
+// SuperCook Recipe Finder (TheMealDB + Cache + Salt & Pepper)
 // ==========================================
+const MEALDB_API = 'https://www.themealdb.com/api/json/v1/1';
 const FORKIFY_API = 'https://forkify-api.jonas.io/api/v2/recipes';
 const recipeDetailCache = new Map();
+
+// Restore cached recipes from localStorage so repeated lookups are instant & zero-network
+try {
+  const savedCache = JSON.parse(localStorage.getItem('sa_recipe_cache') || '{}');
+  Object.entries(savedCache).forEach(([k, v]) => recipeDetailCache.set(k, v));
+} catch (_) {}
+
+function persistRecipeCache() {
+  try {
+    const entries = Array.from(recipeDetailCache.entries()).slice(-60);
+    localStorage.setItem('sa_recipe_cache', JSON.stringify(Object.fromEntries(entries)));
+  } catch (_) {}
+}
 
 function normalizeImageUrl(url) {
   if (!url) return '';
   return url.replace('http://forkify-api.herokuapp.com', 'https://forkify-api.herokuapp.com');
 }
 
+function normalizeMealDbRecipe(meal) {
+  if (!meal || !meal.idMeal) return null;
+  const ingredients = [];
+  for (let i = 1; i <= 20; i++) {
+    const ing = (meal[`strIngredient${i}`] || '').trim();
+    const meas = (meal[`strMeasure${i}`] || '').trim();
+    if (ing) {
+      ingredients.push({ quantity: meas, unit: '', description: ing });
+    }
+  }
+  const id = `mdb_${meal.idMeal}`;
+  const rec = {
+    id,
+    title: meal.strMeal,
+    publisher: meal.strArea ? `${meal.strArea} • ${meal.strCategory || 'Recipe'}` : (meal.strCategory || 'TheMealDB'),
+    image_url: meal.strMealThumb,
+    cooking_time: Math.max(15, Math.min(60, ingredients.length * 3)),
+    servings: 4,
+    source_url: meal.strSource || meal.strYoutube || `https://www.themealdb.com/meal/${meal.idMeal}`,
+    instructions: (meal.strInstructions || '').trim(),
+    ingredients
+  };
+  recipeDetailCache.set(id, rec);
+  return rec;
+}
+
+const ING_STOP_WORDS = new Set([
+  'g', 'kg', 'mg', 'ml', 'l', 'oz', 'lb', 'lbs', 'cup', 'cups', 'tbsp', 'tablespoon', 'tablespoons',
+  'tsp', 'teaspoon', 'teaspoons', 'pack', 'packs', 'packet', 'packets', 'box', 'boxes', 'can', 'cans',
+  'tin', 'tins', 'bottle', 'bottles', 'bag', 'bags', 'piece', 'pieces', 'pcs', 'pc', 'slice', 'slices',
+  'clove', 'cloves', 'pinch', 'dash', 'bunch', 'bunches', 'head', 'heads', 'stalk', 'stalks', 'sprig',
+  'sprigs', 'handful', 'large', 'medium', 'small', 'fresh', 'organic', 'raw', 'whole', 'free', 'range',
+  'extra', 'virgin', 'chopped', 'diced', 'minced', 'sliced', 'grated', 'crushed', 'beaten', 'melted',
+  'softened', 'peeled', 'finely', 'roughly', 'thinly', 'thickly', 'optional', 'to', 'taste', 'of',
+  'and', 'or', 'in', 'for', 'with'
+]);
+
+function singularizeWord(word) {
+  const w = String(word || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!w) return '';
+  if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
+  if (/(lea|loa|hal|cal)ves$/.test(w)) return w.replace(/ves$/, 'f');
+  if (w.length > 4 && w.endsWith('oes')) return w.slice(0, -2);
+  if (w.length > 4 && /(ches|shes|xes|zes|sses)$/.test(w)) return w.slice(0, -2);
+  if (w === 'peas') return 'pea';
+  if (w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
+  return w;
+}
+
+function getIngredientTokens(text) {
+  const rawWords = String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (rawWords.length === 0) return [];
+  const filtered = rawWords
+    .filter(w => !ING_STOP_WORDS.has(w))
+    .map(singularizeWord)
+    .filter(w => !ING_STOP_WORDS.has(w) && w.length >= 2);
+  if (filtered.length > 0) return filtered;
+  return rawWords.map(singularizeWord).filter(w => w.length >= 2);
+}
+
+function normalizeIngredientKey(text) {
+  return getIngredientTokens(text).join(' ');
+}
+
+function getSearchVariantsForQuery(rawQuery) {
+  const words = String(rawQuery || '')
+    .toLowerCase()
+    .replace(/[^a-z\s]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(w => w && !ING_STOP_WORDS.has(w));
+  const cleaned = words.length > 0
+    ? words.join(' ')
+    : String(rawQuery || '').toLowerCase().replace(/[^a-z\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [];
+
+  const singular = getIngredientTokens(rawQuery).join(' ');
+  const variants = [];
+  const add = v => {
+    const val = (v || '').trim();
+    if (val && !variants.includes(val)) variants.push(val);
+  };
+
+  add(cleaned);
+  add(singular);
+  if (singular && !singular.includes(' ') && !cleaned.endsWith('s')) {
+    add(`${singular}s`);
+  }
+  return variants;
+}
+
+const PANTRY_STAPLES_LIST = [
+  { id: 'salt', label: '🧂 Salt', match: /\bsalt\b/ },
+  {
+    id: 'pepper',
+    label: '🌶️ Pepper',
+    match: desc => /\bpepper\b/.test(desc) && !/\b(bell|red|green|yellow|orange|chili|chile|jalapeno|poblano|habanero|serrano|banana)\s+pepper/.test(desc)
+  },
+  { id: 'water', label: '💧 Water', match: /\b(water|boiling water|warm water|cold water|ice water)\b/ },
+  { id: 'oil', label: '🫒 Cooking Oil', match: /\b(olive oil|vegetable oil|canola oil|cooking oil|sesame oil|sunflower oil|corn oil|oil)\b/ },
+  { id: 'garlic', label: '🧄 Garlic', match: /\bgarlic\b/ },
+  {
+    id: 'butter',
+    label: '🧈 Butter',
+    match: desc => /\bbutter\b/.test(desc) && !/\b(peanut|almond|cashew|cocoa|shea)\s+butter/.test(desc)
+  },
+  {
+    id: 'rice',
+    label: '🍚 Rice',
+    match: desc => /\brice\b/.test(desc) && !/\brice\s+(vinegar|wine|noodles?|paper)\b/.test(desc)
+  },
+  { id: 'soy sauce', label: '🥢 Soy Sauce', match: /\bsoy sauce\b/ },
+  { id: 'sugar', label: '🍬 Sugar', match: /\bsugar\b/ },
+  { id: 'flour', label: '🌾 Flour', match: /\bflour\b/ }
+];
+
+let activeStaples = ['salt', 'pepper', 'water'];
+try {
+  const savedStaples = JSON.parse(localStorage.getItem('sa_pantry_staples') || 'null');
+  if (Array.isArray(savedStaples)) activeStaples = savedStaples;
+} catch (_) {}
+
+const DIET_PREFS_LIST = [
+  {
+    id: 'no_pork',
+    label: '🚫 No Pork / Halal',
+    exclude: /\b(pork|bacon|ham|gammon|prosciutto|chorizo|pancetta|lard)\b/
+  },
+  {
+    id: 'vegetarian',
+    label: '🥬 Vegetarian',
+    exclude: /\b(meat|beef|steak|mince|pork|bacon|ham|gammon|prosciutto|chorizo|pancetta|lard|chicken|turkey|duck|lamb|mutton|veal|venison|fish|salmon|tuna|cod|haddock|mackerel|trout|sardine|anchovy|prawn|prawns|shrimp|crab|lobster|oyster|mussel|clam|squid|calamari|octopus|sausage|sausages|salami)\b/
+  },
+  {
+    id: 'no_seafood',
+    label: '🦐 Seafood-Free',
+    exclude: /\b(fish|salmon|tuna|cod|haddock|mackerel|trout|sardine|anchovy|prawn|prawns|shrimp|crab|lobster|oyster|mussel|clam|squid|calamari|octopus)\b/
+  },
+  { id: 'quick_30', label: '⚡ Under 30m', maxMins: 30 }
+];
+
+let activeDietPrefs = [];
+try {
+  const savedDiet = JSON.parse(localStorage.getItem('sa_diet_prefs') || '[]');
+  if (Array.isArray(savedDiet)) activeDietPrefs = savedDiet;
+} catch (_) {}
+
+let shoppingList = [];
+try {
+  const savedShop = JSON.parse(localStorage.getItem('sa_shopping_list') || '[]');
+  if (Array.isArray(savedShop)) shoppingList = savedShop;
+} catch (_) {}
+
+function saveShoppingList() {
+  localStorage.setItem('sa_shopping_list', JSON.stringify(shoppingList));
+}
+
 function isStapleIngredient(ingredientDesc) {
   const desc = (ingredientDesc || '').toLowerCase();
-  if (/\bsalt\b/.test(desc)) return true;
-  if (/\bpepper\b/.test(desc) && !/\b(bell|red|green|yellow|orange|chili|chile|jalapeno|poblano|habanero|serrano|banana)\s+pepper/.test(desc)) {
+  return PANTRY_STAPLES_LIST.some(st => {
+    if (!activeStaples.includes(st.id)) return false;
+    return typeof st.match === 'function' ? st.match(desc) : st.match.test(desc);
+  });
+}
+
+function passesDietaryFilter(rec) {
+  if (!rec || activeDietPrefs.length === 0) return true;
+  const text = [rec.title || '', ...(rec.ingredients || []).map(i => i.description || '')]
+    .join(' ')
+    .toLowerCase();
+  return DIET_PREFS_LIST.every(pref => {
+    if (!activeDietPrefs.includes(pref.id)) return true;
+    if (pref.maxMins && (rec.cooking_time || 30) > pref.maxMins) return false;
+    if (pref.exclude && pref.exclude.test(text)) return false;
+    return true;
+  });
+}
+
+function reRenderLastRecipes() {
+  if (!Array.isArray(lastRecipes) || lastRecipes.length === 0) return;
+  const rescored = rankRecipesByReadiness(
+    lastRecipes.map(item => ({
+      ...item,
+      stats: item.fullRec ? scoreRecipe(item.fullRec) : item.stats
+    }))
+  );
+  renderRecipeCards(rescored);
+}
+
+function renderPantryStaples() {
+  const container = $('pantryStaplesGrid');
+  if (!container) return;
+  container.innerHTML = '';
+  PANTRY_STAPLES_LIST.forEach(st => {
+    const isOn = activeStaples.includes(st.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `staple-chip${isOn ? ' active' : ''}`;
+    btn.textContent = st.label;
+    btn.onclick = () => {
+      if (activeStaples.includes(st.id)) {
+        activeStaples = activeStaples.filter(id => id !== st.id);
+      } else {
+        activeStaples.push(st.id);
+      }
+      localStorage.setItem('sa_pantry_staples', JSON.stringify(activeStaples));
+      renderPantryStaples();
+      reRenderLastRecipes();
+    };
+    container.appendChild(btn);
+  });
+}
+
+function renderDietPrefs() {
+  const container = $('dietPrefsGrid');
+  if (!container) return;
+  container.innerHTML = '';
+  DIET_PREFS_LIST.forEach(pref => {
+    const isOn = activeDietPrefs.includes(pref.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `staple-chip${isOn ? ' active' : ''}`;
+    btn.textContent = pref.label;
+    btn.onclick = () => {
+      if (activeDietPrefs.includes(pref.id)) {
+        activeDietPrefs = activeDietPrefs.filter(id => id !== pref.id);
+      } else {
+        activeDietPrefs.push(pref.id);
+      }
+      localStorage.setItem('sa_diet_prefs', JSON.stringify(activeDietPrefs));
+      renderDietPrefs();
+      reRenderLastRecipes();
+    };
+    container.appendChild(btn);
+  });
+}
+
+function addShoppingItem(rawName) {
+  const clean = formatChipLabel(rawName).slice(0, 30);
+  if (!clean) return false;
+  const key = normalizeIngredientKey(clean) || clean.toLowerCase();
+  if (shoppingList.some(it => (normalizeIngredientKey(it.name) || it.name.toLowerCase()) === key)) {
+    showToast(`${clean} is already on your shopping list`, 'info');
     return true;
   }
-  return false;
+  shoppingList.unshift({ id: `shop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name: clean, done: false });
+  saveShoppingList();
+  renderShoppingList();
+  showToast(`Added ${clean} to shopping list`, 'success');
+  return true;
+}
+
+function moveShoppingItemToFridge(id) {
+  const idx = shoppingList.findIndex(it => it.id === id);
+  if (idx < 0) return;
+  const [item] = shoppingList.splice(idx, 1);
+  saveShoppingList();
+  renderShoppingList();
+  openAddSheet();
+  if ($('name')) {
+    $('name').value = item.name;
+    if ($('emojiPreview')) $('emojiPreview').textContent = getEmojiForName(item.name);
+  }
+}
+
+function renderShoppingList() {
+  const listEl = $('shoppingList');
+  const badge = $('shoppingCountBadge');
+  if (!listEl) return;
+  if (badge) badge.textContent = shoppingList.length;
+  listEl.innerHTML = '';
+
+  if (shoppingList.length === 0) {
+    listEl.innerHTML = '<li class="sub" style="padding:4px 2px;">No items yet — add groceries here or tap "+ Need" in any recipe.</li>';
+    return;
+  }
+
+  shoppingList.forEach(item => {
+    const li = document.createElement('li');
+    li.className = `shopping-item${item.done ? ' done' : ''}`;
+    li.innerHTML = `
+      <label class="shopping-item-left">
+        <input type="checkbox" ${item.done ? 'checked' : ''}>
+        <span>${getEmojiForName(item.name)}</span>
+        <span class="shopping-item-name">${escapeHtml(item.name)}</span>
+      </label>
+      <div class="shopping-item-actions">
+        <button type="button" class="shopping-move-btn" title="Move to Fridge">+ Fridge</button>
+        <button type="button" class="shopping-del-btn" aria-label="Remove item">✕</button>
+      </div>
+    `;
+    li.querySelector('input[type="checkbox"]').onchange = () => {
+      item.done = !item.done;
+      saveShoppingList();
+      renderShoppingList();
+    };
+    li.querySelector('.shopping-move-btn').onclick = () => moveShoppingItemToFridge(item.id);
+    li.querySelector('.shopping-del-btn').onclick = () => {
+      shoppingList = shoppingList.filter(s => s.id !== item.id);
+      saveShoppingList();
+      renderShoppingList();
+    };
+    listEl.appendChild(li);
+  });
 }
 
 function findMatchingFridgeItems(ingredientDesc) {
-  const desc = (ingredientDesc || '').toLowerCase();
+  const descTokens = getIngredientTokens(ingredientDesc);
+  if (descTokens.length === 0) return [];
+  const descKey = descTokens.join(' ');
+
   return items.filter(it => {
-    const name = it.name.trim().toLowerCase();
-    if (!name) return false;
-    const words = name.split(/\s+/).filter(w => w.length >= 3);
-    return desc.includes(name) || words.some(w => desc.includes(w));
+    const itemTokens = getIngredientTokens(it.name);
+    if (itemTokens.length === 0) return false;
+    const itemKey = itemTokens.join(' ');
+    if (descKey === itemKey) return true;
+    if (itemTokens.every(t => descTokens.includes(t)) || descTokens.every(t => itemTokens.includes(t))) {
+      return true;
+    }
+    return itemTokens.some(t => t.length >= 3 && descTokens.includes(t));
   });
 }
 
@@ -626,139 +1423,670 @@ function scoreRecipe(rec) {
   };
 }
 
+function rankRecipesByReadiness(list) {
+  return [...list].sort((a, b) => {
+    const aReady = (a.stats && a.stats.totalCount > 0 && a.stats.missingCount === 0) ? 1 : 0;
+    const bReady = (b.stats && b.stats.totalCount > 0 && b.stats.missingCount === 0) ? 1 : 0;
+    if (bReady !== aReady) return bReady - aReady;
+    const bTerm = b.matchedTermCount ?? 0;
+    const aTerm = a.matchedTermCount ?? 0;
+    if (bTerm !== aTerm) return bTerm - aTerm;
+    const bPct = b.stats?.matchPct ?? -1;
+    const aPct = a.stats?.matchPct ?? -1;
+    if (bPct !== aPct) return bPct - aPct;
+    const aMiss = a.stats?.missingCount ?? 999;
+    const bMiss = b.stats?.missingCount ?? 999;
+    if (aMiss !== bMiss) return aMiss - bMiss;
+    return (b.stats?.haveCount ?? 0) - (a.stats?.haveCount ?? 0);
+  });
+}
+
+function buildRecipeMatchPillHtml(stats) {
+  if (!stats || stats.totalCount <= 0) return '';
+  const isComplete = stats.missingCount === 0;
+  const tier = isComplete
+    ? 'match-complete'
+    : (stats.matchPct >= 70 ? 'match-high' : (stats.matchPct >= 40 ? 'match-mid' : 'match-low'));
+  const ringCol = isComplete ? '#ffffff' : (stats.matchPct >= 70 ? '#10b981' : (stats.matchPct >= 40 ? '#f59e0b' : '#111827'));
+  const label = isComplete
+    ? `✨ 100% Ready (${stats.haveCount}/${stats.totalCount})`
+    : `Ready (${stats.haveCount}/${stats.totalCount})`;
+  return `
+    <div class="recipe-match-pill ${tier}">
+      <span class="mini-ring" style="--ring-color:${ringCol};--ring-pct:${stats.matchPct}%">
+        <span class="mini-ring-inner">${stats.matchPct}</span>
+      </span>
+      <span>${label}</span>
+    </div>
+  `;
+}
+
 async function fetchRecipeDetail(recipeId) {
   if (recipeDetailCache.has(recipeId)) return recipeDetailCache.get(recipeId);
+
+  if (String(recipeId).startsWith('mdb_')) {
+    const rawId = String(recipeId).replace('mdb_', '');
+    const r = await fetch(`${MEALDB_API}/lookup.php?i=${encodeURIComponent(rawId)}`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    const meal = data?.meals?.[0];
+    const rec = normalizeMealDbRecipe(meal);
+    if (!rec) throw new Error('Recipe not found');
+    persistRecipeCache();
+    return rec;
+  }
+
   const r = await fetch(`${FORKIFY_API}/${encodeURIComponent(recipeId)}`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const data = await r.json();
   const rec = data?.data?.recipe;
   if (!rec) throw new Error('Recipe not found');
   recipeDetailCache.set(recipeId, rec);
+  persistRecipeCache();
   return rec;
+}
+
+function formatChipLabel(str) {
+  return String(str || '')
+    .trim()
+    .split(/\s+/)
+    .map(w => w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : '')
+    .join(' ');
+}
+
+function setActiveRecipeMode(activeBtnId) {
+  ['matchAllBtn', 'showFavoritesBtn'].forEach(id => {
+    const btn = $(id);
+    if (btn) btn.classList.toggle('active', id === activeBtnId);
+  });
+}
+
+let isPantryExpanded = false;
+let isPantryCollapsed = false;
+
+function getUniqueSortedPantryItems() {
+  const seen = new Set();
+  const unique = [];
+  const sorted = [...items].sort((a, b) => getDaysRemaining(a.expiry) - getDaysRemaining(b.expiry));
+  sorted.forEach(item => {
+    const clean = item.name.trim();
+    const key = normalizeIngredientKey(clean) || clean.toLowerCase();
+    if (!clean || seen.has(key)) return;
+    seen.add(key);
+    unique.push({ item, clean, key });
+  });
+  return unique;
+}
+
+function togglePantryExpand() {
+  const uniqueItems = getUniqueSortedPantryItems();
+  if (uniqueItems.length === 0) return;
+  if (uniqueItems.length > 4) {
+    isPantryExpanded = !isPantryExpanded;
+  } else {
+    isPantryCollapsed = !isPantryCollapsed;
+  }
+  renderPantryChips();
 }
 
 function renderPantryChips() {
   const container = $('pantryChips');
+  const expandBtn = $('pantryExpandBtn');
   if (!container) return;
   container.innerHTML = '';
 
-  if (items.length === 0) {
+  const parent = container.parentNode;
+  let moreBtn = $('pantryMoreBtn');
+
+  const uniqueItems = getUniqueSortedPantryItems();
+  if (uniqueItems.length === 0) {
+    container.classList.remove('hidden', 'clamped');
+    if (expandBtn) expandBtn.classList.add('hidden');
+    if (moreBtn) moreBtn.remove();
     container.innerHTML = '<span class="sub">No ingredients in this fridge yet. Add items in "My Fridge" or search manually below.</span>';
     return;
   }
 
-  // Show unique item names sorted closest to expiry first
-  const seen = new Set();
-  const sorted = [...items].sort((a, b) => getDaysRemaining(a.expiry) - getDaysRemaining(b.expiry));
-  sorted.forEach(item => {
-    const clean = item.name.trim();
-    const key = clean.toLowerCase();
-    if (!clean || seen.has(key)) return;
-    seen.add(key);
+  const selectedKeys = new Set(
+    selectedPantryQueries.map(q => normalizeIngredientKey(q) || q.toLowerCase())
+  );
+  if (selectedKeys.size === 0 && selectedPantryQuery) {
+    selectedKeys.add(normalizeIngredientKey(selectedPantryQuery) || selectedPantryQuery.toLowerCase());
+  }
 
-    const days = getDaysRemaining(item.expiry);
-    const dotClass = days <= 1 ? 'urgent' : (days <= 3 ? 'warn' : 'safe');
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = `pantry-chip${selectedPantryQuery.toLowerCase() === key ? ' selected' : ''}`;
-    chip.innerHTML = `<span class="pantry-dot ${dotClass}"></span>${getEmojiForName(clean)} ${escapeHtml(clean)} <span style="opacity:.7">(${days}d)</span>`;
-    chip.onclick = () => {
-      selectedPantryQuery = clean;
-      $('recipeQuery').value = clean;
-      renderPantryChips();
-      searchRecipes(clean);
+  const hasOverflow = uniqueItems.length > 4;
+  if (hasOverflow) {
+    container.classList.remove('hidden');
+    container.classList.toggle('clamped', !isPantryExpanded);
+    if (expandBtn) {
+      expandBtn.classList.remove('hidden');
+      expandBtn.textContent = isPantryExpanded ? 'Show Less ▴' : `Expand (${uniqueItems.length}) ▾`;
+      expandBtn.setAttribute('aria-expanded', String(isPantryExpanded));
+    }
+  } else {
+    container.classList.remove('clamped');
+    container.classList.toggle('hidden', isPantryCollapsed);
+    if (expandBtn) {
+      expandBtn.classList.remove('hidden');
+      expandBtn.textContent = isPantryCollapsed ? `Expand (${uniqueItems.length}) ▾` : 'Collapse ▴';
+      expandBtn.setAttribute('aria-expanded', String(!isPantryCollapsed));
+    }
+  }
+
+  if (!isPantryCollapsed || hasOverflow) {
+    uniqueItems.forEach(({ item, clean, key }) => {
+      const days = getDaysRemaining(item.expiry);
+      const dotClass = days <= 1 ? 'urgent' : (days <= 3 ? 'warn' : 'safe');
+      const isSelected = selectedKeys.has(key);
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `pantry-chip chip-${dotClass}${isSelected ? ' selected' : ''}`;
+      const label = formatChipLabel(clean);
+      chip.innerHTML = `
+        <span class="pantry-chip-main">
+          <span class="pantry-dot ${dotClass}"></span>
+          <span>${getEmojiForName(clean)}</span>
+          <span class="pantry-chip-label">${escapeHtml(label)}</span>
+        </span>
+        <span class="pantry-days">(${days}d)</span>
+      `;
+      chip.onclick = () => {
+        const existsIdx = selectedPantryQueries.findIndex(
+          q => (normalizeIngredientKey(q) || q.toLowerCase()) === key
+        );
+        if (existsIdx >= 0) {
+          selectedPantryQueries.splice(existsIdx, 1);
+        } else {
+          selectedPantryQueries.push(clean);
+        }
+        selectedPantryQuery = selectedPantryQueries[0] || '';
+        $('recipeQuery').value = selectedPantryQueries.join(', ');
+        renderPantryChips();
+        if (selectedPantryQueries.length > 0) {
+          searchRecipes(selectedPantryQueries);
+        } else {
+          findRecipesWithAllFridge();
+        }
+      };
+      container.appendChild(chip);
+    });
+  }
+
+  if (hasOverflow && parent) {
+    if (!moreBtn) {
+      moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.id = 'pantryMoreBtn';
+      moreBtn.className = 'pantry-more-btn';
+      moreBtn.onclick = togglePantryExpand;
+      parent.insertBefore(moreBtn, container.nextSibling);
+    }
+    moreBtn.textContent = isPantryExpanded
+      ? 'Show fewer ingredients ▴'
+      : `Show all ${uniqueItems.length} ingredients — Tap to expand ▾`;
+  } else if (moreBtn) {
+    moreBtn.remove();
+  }
+}
+
+let favoriteRecipes = JSON.parse(localStorage.getItem('sa_fav_recipes') || '[]');
+if (!Array.isArray(favoriteRecipes)) favoriteRecipes = [];
+
+function isFavoriteRecipe(recipeId) {
+  return favoriteRecipes.some(r => r.id === recipeId);
+}
+
+function toggleFavoriteRecipe(rec) {
+  if (!rec || !rec.id) return false;
+  if (isFavoriteRecipe(rec.id)) {
+    favoriteRecipes = favoriteRecipes.filter(r => r.id !== rec.id);
+    localStorage.setItem('sa_fav_recipes', JSON.stringify(favoriteRecipes));
+    showToast('Removed from Favorites', 'info');
+    return false;
+  }
+  favoriteRecipes.unshift({
+    id: rec.id,
+    title: rec.title,
+    publisher: rec.publisher,
+    image_url: rec.image_url
+  });
+  localStorage.setItem('sa_fav_recipes', JSON.stringify(favoriteRecipes));
+  showToast('Saved to Favorites!', 'success');
+  return true;
+}
+
+function renderRecipeCards(ranked) {
+  const container = $('recipeResults');
+  if (!container) return;
+  container.innerHTML = '';
+
+  lastRecipes = ranked;
+  const filtered = ranked.filter(({ rec, fullRec }) => passesDietaryFilter(fullRec || rec));
+  if ($('recipeCount')) $('recipeCount').textContent = filtered.length;
+
+  const emptyEl = $('recipeEmptyState');
+  if (filtered.length === 0) {
+    if (emptyEl && ranked.length > 0) {
+      emptyEl.classList.remove('hidden');
+      const titleEl = emptyEl.querySelector('.empty-title');
+      const subEl = emptyEl.querySelector('.empty-sub');
+      if (titleEl) titleEl.textContent = 'No recipes match your dietary filters';
+      if (subEl) subEl.textContent = 'Try adjusting your filters under Profile → Dietary & Recipe Filters.';
+    }
+    return;
+  }
+  if (emptyEl) emptyEl.classList.add('hidden');
+
+  filtered.forEach(({ rec, fullRec, stats }) => {
+    const isComplete = stats && stats.totalCount > 0 && stats.missingCount === 0;
+    const card = document.createElement('div');
+    card.className = isComplete ? 'recipe-card recipe-card-ready' : 'recipe-card';
+
+    const matchHtml = buildRecipeMatchPillHtml(stats);
+
+    const cookMins = fullRec?.cooking_time || 15;
+    const starCount = (stats && stats.matchPct >= 80) ? 5 : ((stats && stats.matchPct >= 50) ? 4 : 3);
+    const stars = '★'.repeat(starCount) + '☆'.repeat(5 - starCount);
+    const fav = isFavoriteRecipe(rec.id);
+
+    card.innerHTML = `
+      <div class="recipe-banner">
+        <img class="recipe-thumb" src="${escapeHtml(normalizeImageUrl(rec.image_url))}" alt="${escapeHtml(rec.title)}" loading="lazy">
+        <button type="button" class="recipe-fav-btn${fav ? ' favorited' : ''}" title="Favorite recipe" aria-label="Favorite recipe">${fav ? '❤️' : '🤍'}</button>
+        <span class="recipe-source-tag">${escapeHtml(rec.publisher)}</span>
+      </div>
+      <div class="recipe-card-body">
+        <div class="recipe-title">${escapeHtml(rec.title)}</div>
+        ${matchHtml}
+        <div class="recipe-card-footer">
+          <span>🕒 ${cookMins} min</span>
+          <span class="recipe-stars">${stars}</span>
+        </div>
+      </div>
+    `;
+
+    const favBtn = card.querySelector('.recipe-fav-btn');
+    favBtn.onclick = e => {
+      e.stopPropagation();
+      const nowFav = toggleFavoriteRecipe(rec);
+      favBtn.classList.toggle('favorited', nowFav);
+      favBtn.textContent = nowFav ? '❤️' : '🤍';
     };
-    container.appendChild(chip);
+
+    card.onclick = () => openRecipeDetail(rec.id);
+    container.appendChild(card);
+  });
+}
+
+async function showFavoriteRecipes() {
+  setActiveRecipeMode('showFavoritesBtn');
+  selectedPantryQuery = '';
+  selectedPantryQueries = [];
+  renderPantryChips();
+  closeRecipeDetail();
+  $('recipeResults').innerHTML = '';
+  $('recipeCount').textContent = favoriteRecipes.length;
+
+  if (favoriteRecipes.length === 0) {
+    $('recipeQueryLabel').textContent = 'Favorite Recipes';
+    $('recipeEmptyState').classList.remove('hidden');
+    $('recipeEmptyState').querySelector('.empty-title').textContent = 'No favorite recipes yet';
+    $('recipeEmptyState').querySelector('.empty-sub').textContent = 'Tap the heart circle on the top-right of any recipe card to save it here.';
+    return;
+  }
+
+  $('recipeEmptyState').classList.add('hidden');
+  $('recipeQueryLabel').textContent = '❤️ Your Favorite Recipes';
+
+  const settled = await Promise.allSettled(favoriteRecipes.map(rec => fetchRecipeDetail(rec.id)));
+  const ranked = rankRecipesByReadiness(favoriteRecipes.map((rec, idx) => {
+    const fullRec = settled[idx].status === 'fulfilled' ? settled[idx].value : null;
+    const stats = fullRec ? scoreRecipe(fullRec) : { haveCount: 0, totalCount: 0, matchPct: -1, missingCount: 99 };
+    return { rec, fullRec, stats };
+  }));
+  renderRecipeCards(ranked);
+}
+
+async function findRecipesWithAllFridge() {
+  if (items.length === 0) {
+    return showToast('Add items to your fridge first!', 'error');
+  }
+
+  setActiveRecipeMode('matchAllBtn');
+  selectedPantryQuery = '';
+  selectedPantryQueries = [];
+  renderPantryChips();
+  closeRecipeDetail();
+  $('recipeEmptyState').classList.add('hidden');
+  $('recipeResults').innerHTML = '';
+  $('recipeQueryLabel').textContent = 'Finding most complete recipes across all your ingredients...';
+
+  // Pick up to 8 unique fridge ingredients (closest to expiry first)
+  const seen = new Set();
+  const queries = [];
+  [...items]
+    .sort((a, b) => getDaysRemaining(a.expiry) - getDaysRemaining(b.expiry))
+    .forEach(it => {
+      const clean = it.name.trim();
+      const key = normalizeIngredientKey(clean) || clean.toLowerCase();
+      if (clean && !seen.has(key) && queries.length < 8) {
+        seen.add(key);
+        const variants = getSearchVariantsForQuery(clean);
+        queries.push(variants[0] || clean);
+      }
+    });
+
+  try {
+    const filterTasks = [];
+    const seenVariant = new Set();
+    queries.forEach((q, ingIdx) => {
+      getSearchVariantsForQuery(q).forEach(v => {
+        if (!seenVariant.has(v)) {
+          seenVariant.add(v);
+          filterTasks.push({
+            ingIdx,
+            promise: fetch(`${MEALDB_API}/filter.php?i=${encodeURIComponent(v)}`).then(r => r.ok ? r.json() : null)
+          });
+        }
+      });
+    });
+    const filterRes = await Promise.allSettled(filterTasks.map(t => t.promise));
+
+    const mealHits = new Map();
+    const orderList = [];
+    filterRes.forEach((res, idx) => {
+      if (res.status !== 'fulfilled' || !res.value?.meals) return;
+      const ingIdx = filterTasks[idx].ingIdx;
+      res.value.meals.forEach(m => {
+        const id = `mdb_${m.idMeal}`;
+        if (!mealHits.has(id)) {
+          mealHits.set(id, new Set());
+          orderList.push(id);
+        }
+        mealHits.get(id).add(ingIdx);
+      });
+    });
+
+    // If filter by exact ingredient returned few results, also query search.php?s= for the top 3 items
+    if (mealHits.size < 4) {
+      const sRes = await Promise.allSettled(
+        queries.slice(0, 3).map(q => fetch(`${MEALDB_API}/search.php?s=${encodeURIComponent(q)}`).then(r => r.ok ? r.json() : null))
+      );
+      sRes.forEach((res, idx) => {
+        if (res.status !== 'fulfilled' || !res.value?.meals) return;
+        res.value.meals.slice(0, 5).forEach(m => {
+          const rec = normalizeMealDbRecipe(m);
+          if (rec) {
+            if (!mealHits.has(rec.id)) {
+              mealHits.set(rec.id, new Set());
+              orderList.push(rec.id);
+            }
+            mealHits.get(rec.id).add(idx);
+          }
+        });
+      });
+    }
+
+    // Prioritize API candidates matching multiple fridge ingredients first
+    const sortedApiIds = [...orderList]
+      .sort((a, b) => mealHits.get(b).size - mealHits.get(a).size)
+      .slice(0, 16);
+
+    // Also include already-cached recipes that are 100% ready or match 2+ current fridge items
+    const cachedReadyIds = [];
+    const cachedBonusIds = [];
+    recipeDetailCache.forEach((rec, id) => {
+      const st = scoreRecipe(rec);
+      if (st.totalCount > 0 && st.missingCount === 0) {
+        cachedReadyIds.push(id);
+      } else if (st.totalCount > 0 && st.haveCount >= 2) {
+        cachedBonusIds.push(id);
+      }
+    });
+
+    const candidates = [...new Set([...cachedReadyIds, ...sortedApiIds, ...cachedBonusIds])];
+    if (candidates.length === 0) {
+      $('recipeCount').textContent = '0';
+      $('recipeQueryLabel').textContent = 'No matches found';
+      $('recipeEmptyState').classList.remove('hidden');
+      return;
+    }
+
+    const settled = await Promise.allSettled(candidates.map(id => fetchRecipeDetail(id)));
+    const ranked = rankRecipesByReadiness(
+      settled
+        .filter(s => s.status === 'fulfilled' && s.value)
+        .map(s => ({ rec: s.value, fullRec: s.value, stats: scoreRecipe(s.value) }))
+    );
+
+    const ready100 = ranked.filter(r => r.stats.totalCount > 0 && r.stats.missingCount === 0).length;
+    $('recipeCount').textContent = ranked.length;
+    $('recipeQueryLabel').textContent = ready100 > 0
+      ? `✨ ${ready100} complete 100% ready match${ready100 === 1 ? '' : 'es'} from your fridge!`
+      : `✨ Best matches across ${queries.length} fridge ingredients (incl. salt & pepper)`;
+    renderRecipeCards(ranked);
+  } catch (e) {
+    $('recipeQueryLabel').textContent = 'Match failed';
+    showToast('Could not match recipes: ' + e.message, 'error');
+  }
+}
+
+function doesRecipeMatchTerm(rec, termEntry) {
+  if (!rec) return false;
+  const qLower = termEntry.clean.toLowerCase();
+  if ((rec.title || '').toLowerCase().includes(qLower)) return true;
+  return (rec.ingredients || []).some(ing => {
+    const desc = (ing.description || '').toLowerCase();
+    if (desc.includes(qLower)) return true;
+    const dt = getIngredientTokens(ing.description);
+    return termEntry.tokens.length > 0 && termEntry.tokens.every(t => dt.includes(t));
   });
 }
 
 async function searchRecipes(queryOverride = null) {
-  const query = (queryOverride !== null ? queryOverride : $('recipeQuery').value).trim();
-  if (!query) {
+  let rawTerms = [];
+  if (Array.isArray(queryOverride)) {
+    rawTerms = queryOverride.map(s => String(s || '').trim()).filter(Boolean);
+  } else {
+    const rawInput = (queryOverride !== null ? String(queryOverride) : $('recipeQuery').value).trim();
+    rawTerms = rawInput.split(',').map(s => s.trim()).filter(Boolean);
+  }
+  if (rawTerms.length === 0) {
     return showToast('Pick a fridge ingredient or type a recipe keyword', 'error');
   }
 
-  $('recipeDetailCard').classList.add('hidden');
-  $('recipeQueryLabel').textContent = `Matching "${query}" with your fridge...`;
+  if (!Array.isArray(queryOverride)) {
+    const uniqueFridge = getUniqueSortedPantryItems();
+    selectedPantryQueries = [];
+    rawTerms.forEach(term => {
+      const tKey = normalizeIngredientKey(term) || term.toLowerCase();
+      const match = uniqueFridge.find(u => u.key === tKey);
+      if (match && !selectedPantryQueries.some(q => (normalizeIngredientKey(q) || q.toLowerCase()) === match.key)) {
+        selectedPantryQueries.push(match.clean);
+      }
+    });
+    selectedPantryQuery = selectedPantryQueries[0] || '';
+    renderPantryChips();
+  }
+
+  const displayQuery = rawTerms.join(' + ');
+  setActiveRecipeMode('');
+  closeRecipeDetail();
+  $('recipeQueryLabel').textContent = `Matching "${displayQuery}" with your fridge...`;
   $('recipeEmptyState').classList.add('hidden');
   $('recipeResults').innerHTML = '';
 
   try {
-    const r = await fetch(`${FORKIFY_API}?search=${encodeURIComponent(query)}`);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const data = await r.json();
-    lastRecipes = data?.data?.recipes || [];
-    $('recipeCount').textContent = lastRecipes.length;
+    const termEntries = rawTerms.map(term => {
+      const variants = getSearchVariantsForQuery(term);
+      const clean = variants[0] || term;
+      return {
+        raw: term,
+        clean,
+        variants: variants.length > 0 ? variants : [term],
+        tokens: getIngredientTokens(term)
+      };
+    });
 
-    if (lastRecipes.length === 0) {
-      $('recipeQueryLabel').textContent = `Results for "${query}"`;
+    // Deduplicate filter.php?i= variants while remembering which term indices each variant serves
+    const variantMap = new Map();
+    termEntries.forEach((entry, termIdx) => {
+      entry.variants.forEach(v => {
+        if (!variantMap.has(v)) variantMap.set(v, new Set());
+        variantMap.get(v).add(termIdx);
+      });
+    });
+
+    const filterTasks = Array.from(variantMap.entries()).map(([v, termIndices]) => ({
+      termIndices,
+      promise: fetch(`${MEALDB_API}/filter.php?i=${encodeURIComponent(v)}`).then(r => r.ok ? r.json() : null)
+    }));
+
+    const searchTasks = termEntries.length === 1
+      ? [fetch(`${MEALDB_API}/search.php?s=${encodeURIComponent(termEntries[0].clean)}`).then(r => r.ok ? r.json() : null)]
+      : [];
+
+    const [filterRes, searchRes] = await Promise.all([
+      Promise.allSettled(filterTasks.map(t => t.promise)),
+      Promise.allSettled(searchTasks)
+    ]);
+
+    const fullMap = new Map();
+    const termHits = new Map();
+    const orderList = [];
+
+    const addTermHit = (id, termIndices) => {
+      if (!termHits.has(id)) {
+        termHits.set(id, new Set());
+        orderList.push(id);
+      }
+      const hitSet = termHits.get(id);
+      termIndices.forEach(idx => hitSet.add(idx));
+    };
+
+    if (searchRes.length > 0 && searchRes[0].status === 'fulfilled' && searchRes[0].value?.meals) {
+      searchRes[0].value.meals.slice(0, 12).forEach(m => {
+        const rec = normalizeMealDbRecipe(m);
+        if (rec) {
+          fullMap.set(rec.id, rec);
+          addTermHit(rec.id, [0]);
+        }
+      });
+    }
+
+    filterRes.forEach((res, idx) => {
+      if (res.status !== 'fulfilled' || !res.value?.meals) return;
+      const termIndices = filterTasks[idx].termIndices;
+      res.value.meals.forEach(m => {
+        const id = `mdb_${m.idMeal}`;
+        addTermHit(id, termIndices);
+      });
+    });
+
+    // Fallback search.php?s= when multiple terms yielded few ingredient-filter hits
+    if (termEntries.length > 1 && termHits.size < 4) {
+      const multiSearch = await Promise.allSettled(
+        termEntries.slice(0, 2).map(entry =>
+          fetch(`${MEALDB_API}/search.php?s=${encodeURIComponent(entry.clean)}`).then(r => r.ok ? r.json() : null)
+        )
+      );
+      multiSearch.forEach((res, tIdx) => {
+        if (res.status !== 'fulfilled' || !res.value?.meals) return;
+        res.value.meals.slice(0, 6).forEach(m => {
+          const rec = normalizeMealDbRecipe(m);
+          if (rec) {
+            fullMap.set(rec.id, rec);
+            addTermHit(rec.id, [tIdx]);
+          }
+        });
+      });
+    }
+
+    const extraIds = orderList
+      .filter(id => !fullMap.has(id))
+      .sort((a, b) => termHits.get(b).size - termHits.get(a).size)
+      .slice(0, 18);
+
+    if (extraIds.length > 0) {
+      const settledExtra = await Promise.allSettled(extraIds.map(id => fetchRecipeDetail(id)));
+      settledExtra.forEach(s => {
+        if (s.status === 'fulfilled' && s.value) fullMap.set(s.value.id, s.value);
+      });
+    }
+
+    // Include cached recipes matching all selected terms OR 100% ready + at least one selected term
+    recipeDetailCache.forEach((rec, id) => {
+      if (fullMap.has(id) || !rec) return;
+      const matchedCount = termEntries.reduce((n, t) => n + (doesRecipeMatchTerm(rec, t) ? 1 : 0), 0);
+      if (matchedCount === 0) return;
+      const st = scoreRecipe(rec);
+      if (matchedCount === termEntries.length || (st.totalCount > 0 && st.missingCount === 0)) {
+        fullMap.set(id, rec);
+      }
+    });
+
+    persistRecipeCache();
+    const list = Array.from(fullMap.values());
+    $('recipeCount').textContent = list.length;
+
+    if (list.length === 0) {
+      $('recipeQueryLabel').textContent = `Results for "${displayQuery}"`;
       $('recipeEmptyState').classList.remove('hidden');
-      $('recipeEmptyState').querySelector('.empty-title').textContent = `No recipes found for "${query}"`;
-      $('recipeEmptyState').querySelector('.empty-sub').textContent = 'Try a simpler ingredient name (e.g. "steak", "milk", "egg", "tomato").';
+      $('recipeEmptyState').querySelector('.empty-title').textContent = `No recipes found for "${displayQuery}"`;
+      $('recipeEmptyState').querySelector('.empty-sub').textContent = 'Try fewer ingredients or simpler names (e.g. "chicken", "beef", "egg").';
       return;
     }
 
-    // Fetch details for top 12 recipes in parallel to rank by ingredient completeness (including salt & pepper)
-    const topSlice = lastRecipes.slice(0, 12);
-    const settled = await Promise.allSettled(topSlice.map(rec => fetchRecipeDetail(rec.id)));
+    const ranked = rankRecipesByReadiness(
+      list.map(rec => ({
+        rec,
+        fullRec: rec,
+        stats: scoreRecipe(rec),
+        matchedTermCount: termEntries.reduce((n, t) => n + (doesRecipeMatchTerm(rec, t) ? 1 : 0), 0)
+      }))
+    );
 
-    const ranked = topSlice.map((rec, idx) => {
-      const fullRec = settled[idx].status === 'fulfilled' ? settled[idx].value : null;
-      const stats = fullRec ? scoreRecipe(fullRec) : { haveCount: 0, totalCount: 0, matchPct: -1, missingCount: 99 };
-      return { rec, fullRec, stats };
-    }).sort((a, b) => {
-      if (b.stats.matchPct !== a.stats.matchPct) return b.stats.matchPct - a.stats.matchPct;
-      if (b.stats.haveCount !== a.stats.haveCount) return b.stats.haveCount - a.stats.haveCount;
-      return a.stats.missingCount - b.stats.missingCount;
-    });
-
-    $('recipeQueryLabel').textContent = `Best matches for "${query}" (incl. salt & pepper)`;
-
-    ranked.forEach(({ rec, stats }) => {
-      const card = document.createElement('div');
-      card.className = 'recipe-card';
-
-      let matchHtml = '';
-      if (stats.totalCount > 0) {
-        const tier = stats.matchPct >= 70 ? 'match-high' : (stats.matchPct >= 40 ? 'match-mid' : 'match-low');
-        const label = stats.matchPct === 100
-          ? `100% Ready (${stats.haveCount}/${stats.totalCount})`
-          : `${stats.matchPct}% Ready (${stats.haveCount}/${stats.totalCount})`;
-        const missText = stats.missingCount === 0
-          ? 'All ingredients ready!'
-          : `Missing ${stats.missingCount} ingredient${stats.missingCount === 1 ? '' : 's'}`;
-        matchHtml = `
-          <span class="recipe-match-pill ${tier}">${label}</span>
-          <div class="recipe-missing">${missText}</div>
-        `;
-      }
-
-      card.innerHTML = `
-        <img class="recipe-thumb" src="${escapeHtml(normalizeImageUrl(rec.image_url))}" alt="${escapeHtml(rec.title)}" loading="lazy">
-        <div class="recipe-card-body">
-          ${matchHtml}
-          <div class="recipe-title">${escapeHtml(rec.title)}</div>
-          <div class="recipe-publisher">${escapeHtml(rec.publisher)}</div>
-        </div>
-      `;
-      card.onclick = () => openRecipeDetail(rec.id);
-      $('recipeResults').appendChild(card);
-    });
+    const ready100 = ranked.filter(r => r.stats.totalCount > 0 && r.stats.missingCount === 0).length;
+    $('recipeQueryLabel').textContent = ready100 > 0
+      ? `✨ ${ready100} complete 100% ready match${ready100 === 1 ? '' : 'es'} for "${displayQuery}"!`
+      : `Best matches for "${displayQuery}" (incl. salt & pepper)`;
+    renderRecipeCards(ranked);
   } catch (e) {
     $('recipeQueryLabel').textContent = 'Search failed';
     showToast('Recipe search failed: ' + e.message, 'error');
   }
 }
 
+function closeRecipeDetail() {
+  const sheet = $('recipeDetailCard');
+  const backdrop = $('recipeSheetBackdrop');
+  if (!sheet || !backdrop) return;
+  sheet.style.transform = '';
+  sheet.classList.remove('open');
+  backdrop.classList.remove('open');
+  setTimeout(() => {
+    if (!sheet.classList.contains('open')) {
+      backdrop.classList.add('hidden');
+    }
+  }, 300);
+}
+
 async function openRecipeDetail(recipeId) {
   const detailCard = $('recipeDetailCard');
-  detailCard.classList.remove('hidden');
-  detailCard.innerHTML = '<p class="sub">Loading recipe details...</p>';
-  detailCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const backdrop = $('recipeSheetBackdrop');
+  if (!detailCard || !backdrop) return;
+
+  backdrop.classList.remove('hidden');
+  void backdrop.offsetWidth;
+  backdrop.classList.add('open');
+  detailCard.style.transform = '';
+  detailCard.classList.add('open');
+  detailCard.innerHTML = '<div class="sheet-grabber-wrap"><div class="sheet-grabber"></div></div><p class="sub" style="padding:12px 0;">Loading recipe details...</p>';
 
   try {
     const rec = await fetchRecipeDetail(recipeId);
     const stats = scoreRecipe(rec);
+    const fav = isFavoriteRecipe(rec.id);
 
     const matchedFridgeNames = new Set();
     const ingHtml = (rec.ingredients || []).map(ing => {
@@ -769,47 +2097,97 @@ async function openRecipeDetail(recipeId) {
       const hasIt = inFridge || isStaple;
       matches.forEach(m => matchedFridgeNames.add(m.name));
 
-      const badgeClass = inFridge ? 'have' : (isStaple ? 'staple' : 'miss');
-      const badgeText  = inFridge ? '✓ In Fridge' : (isStaple ? '✓ Salt & Pepper' : 'Need');
+      const badgeHtml = inFridge
+        ? '<span class="ing-badge have">✓ In Fridge</span>'
+        : (isStaple
+            ? '<span class="ing-badge staple">✓ Staple</span>'
+            : (() => {
+                const ingKey = normalizeIngredientKey(ing.description) || (ing.description || '').toLowerCase();
+                const onList = shoppingList.some(it => (normalizeIngredientKey(it.name) || it.name.toLowerCase()) === ingKey);
+                return `<button type="button" class="ing-badge miss ing-add-shop-btn${onList ? ' added' : ''}" data-ing="${escapeHtml(ing.description)}">${onList ? '✓ On List' : '+ Need'}</button>`;
+              })());
       return `
         <li class="recipe-ing-item ${hasIt ? 'have' : ''}">
           <span>${escapeHtml(label)}</span>
-          <span class="ing-badge ${badgeClass}">${badgeText}</span>
+          ${badgeHtml}
         </li>
       `;
     }).join('');
 
     const matchedCount = matchedFridgeNames.size;
+
     detailCard.innerHTML = `
-      <div class="card-header">
-        <span class="card-title">🍽️ ${escapeHtml(rec.title)}</span>
-        <button type="button" id="closeRecipeDetailBtn" class="btn-sm btn-ghost">✕ Close</button>
+      <div class="sheet-grabber-wrap" id="recipeSheetGrabber"><div class="sheet-grabber"></div></div>
+      <div class="recipe-sheet-hero">
+        <img src="${escapeHtml(normalizeImageUrl(rec.image_url))}" alt="${escapeHtml(rec.title)}">
+        <button type="button" id="closeRecipeDetailBtn" class="recipe-sheet-close" aria-label="Close">✕</button>
+        <button type="button" id="sheetFavBtn" class="recipe-fav-btn${fav ? ' favorited' : ''}" aria-label="Favorite">${fav ? '❤️' : '🤍'}</button>
+        <span class="recipe-source-tag">${escapeHtml(rec.publisher)}</span>
       </div>
       <div class="recipe-detail-header">
-        <img class="recipe-detail-img" src="${escapeHtml(normalizeImageUrl(rec.image_url))}" alt="${escapeHtml(rec.title)}">
-        <div>
-          <div class="sub">By ${escapeHtml(rec.publisher)}</div>
-          <div class="recipe-meta">
-            <span>⏱️ ${rec.cooking_time || 30} min</span>
-            <span>🍽️ ${rec.servings || 4} servings</span>
-            <span>✅ ${stats.haveCount}/${stats.totalCount} (${stats.matchPct}%)</span>
-          </div>
+        <h2 style="font-size:1.25rem;font-weight:800;line-height:1.25;">${escapeHtml(rec.title)}</h2>
+        <div class="recipe-meta">
+          ${buildRecipeMatchPillHtml(stats)}
+          <span>🕒 ${rec.cooking_time || 30} min</span>
+          <span>🍽️ ${rec.servings || 4} servings</span>
         </div>
       </div>
       <ul class="recipe-ing-list">${ingHtml}</ul>
       <div class="recipe-detail-actions">
         ${matchedCount > 0 ? `<button type="button" id="useMatchedBtn" class="btn-primary">🍳 Cooked! Remove ${matchedCount} Used Item${matchedCount === 1 ? '' : 's'}</button>` : '<span class="sub">No fridge items to deduct (staples kept)</span>'}
-        <a href="${escapeHtml(rec.source_url)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="text-decoration:none;padding:8px 12px;font-size:0.82rem;">Full Directions ↗</a>
+        <a href="${escapeHtml(rec.source_url)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="text-decoration:none;padding:9px 14px;font-size:0.82rem;">Full Directions ↗</a>
       </div>
     `;
 
-    $('closeRecipeDetailBtn').onclick = () => detailCard.classList.add('hidden');
+    $('closeRecipeDetailBtn').onclick = closeRecipeDetail;
+    detailCard.querySelectorAll('.ing-add-shop-btn').forEach(btn => {
+      btn.onclick = () => {
+        if (addShoppingItem(btn.dataset.ing)) {
+          btn.classList.add('added');
+          btn.textContent = '✓ On List';
+        }
+      };
+    });
+    const sheetFavBtn = $('sheetFavBtn');
+    if (sheetFavBtn) {
+      sheetFavBtn.onclick = () => {
+        const nowFav = toggleFavoriteRecipe(rec);
+        sheetFavBtn.classList.toggle('favorited', nowFav);
+        sheetFavBtn.textContent = nowFav ? '❤️' : '🤍';
+      };
+    }
+
+    const grabber = $('recipeSheetGrabber');
+    if (grabber) {
+      let startY = 0, dragY = 0, dragging = false;
+      grabber.addEventListener('pointerdown', e => {
+        dragging = true; startY = e.clientY; dragY = 0;
+        detailCard.style.transition = 'none';
+        try { grabber.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      grabber.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        dragY = Math.max(0, e.clientY - startY);
+        detailCard.style.transform = `translateX(-50%) translateY(${dragY}px)`;
+      });
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        detailCard.style.transition = '';
+        if (dragY > 80) closeRecipeDetail();
+        else detailCard.style.transform = '';
+      };
+      grabber.addEventListener('pointerup', endDrag);
+      grabber.addEventListener('pointercancel', endDrag);
+    }
+
     const useBtn = $('useMatchedBtn');
     if (useBtn) {
       useBtn.onclick = async () => {
         if (isSavingOrLoading) return;
         isSavingOrLoading = true;
         items = items.filter(it => !matchedFridgeNames.has(it.name));
+        bumpConsumedCount(matchedCount);
         render();
         try {
           await save(`Cooked ${rec.title} — removed ${matchedCount} used item(s)`);
@@ -824,7 +2202,7 @@ async function openRecipeDetail(recipeId) {
       };
     }
   } catch (e) {
-    detailCard.innerHTML = `<p class="sub">Could not load recipe: ${escapeHtml(e.message)}</p>`;
+    detailCard.innerHTML = `<div class="sheet-grabber-wrap"><div class="sheet-grabber"></div></div><p class="sub">Could not load recipe: ${escapeHtml(e.message)}</p>`;
   }
 }
 
@@ -838,30 +2216,272 @@ $('accountSelect').onchange = e => switchAccount(e.target.value);
 $('addAccountBtn').onclick = addAccountProfile;
 $('deleteAccountBtn').onclick = deleteCurrentAccountProfile;
 $('recipeSearchBtn').onclick = () => searchRecipes();
+if ($('matchAllBtn')) $('matchAllBtn').onclick = findRecipesWithAllFridge;
+if ($('showFavoritesBtn')) $('showFavoritesBtn').onclick = showFavoriteRecipes;
+if ($('pantrySectionHead')) $('pantrySectionHead').onclick = togglePantryExpand;
+if ($('pantryExpandBtn')) {
+  $('pantryExpandBtn').onclick = e => {
+    e.stopPropagation();
+    togglePantryExpand();
+  };
+}
 $('recipeQuery').addEventListener('keydown', e => {
   if (e.key === 'Enter') searchRecipes();
 });
-$('cookExpiringBtn').onclick = () => {
-  if (items.length === 0) return showToast('Your fridge is empty!', 'error');
-  const soonest = [...items].sort((a, b) => getDaysRemaining(a.expiry) - getDaysRemaining(b.expiry))[0];
-  selectedPantryQuery = soonest.name.trim();
-  $('recipeQuery').value = selectedPantryQuery;
-  renderPantryChips();
-  searchRecipes(selectedPantryQuery);
-};
+if ($('cookExpiringBtn')) {
+  $('cookExpiringBtn').onclick = () => {
+    if (items.length === 0) return showToast('Your fridge is empty!', 'error');
+    const soonest = [...items].sort((a, b) => getDaysRemaining(a.expiry) - getDaysRemaining(b.expiry))[0];
+    selectedPantryQuery = soonest.name.trim();
+    $('recipeQuery').value = selectedPantryQuery;
+    renderPantryChips();
+    searchRecipes(selectedPantryQuery);
+  };
+}
 
-document.querySelectorAll('.view-tab').forEach(tab => {
-  tab.onclick = () => {
-    document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
-    const view = tab.dataset.view;
-    $('fridgeView').classList.toggle('hidden', view !== 'fridge');
-    $('recipesView').classList.toggle('hidden', view !== 'recipes');
-    if (view === 'recipes') {
-      renderPantryChips();
+// Interactive Draggable & Expanding Liquid Glass Navbar
+(() => {
+  const pill = $('navPill');
+  const ind = $('navGlassIndicator');
+  const btns = [...document.querySelectorAll('.nav-btn')];
+  if (!pill || !ind || btns.length !== 3) return;
+
+  let isDown = false;
+  let moved = false;
+  let startX = 0;
+
+  const getSlotMetrics = () => {
+    const rect = pill.getBoundingClientRect();
+    const slotW = (rect.width - 18) / 3;
+    const maxOffset = rect.width - 10 - slotW;
+    return { rect, slotW, maxOffset };
+  };
+
+  const idxFromClientX = (clientX) => {
+    const { rect } = getSlotMetrics();
+    const relX = Math.max(0, Math.min(rect.width - 1, clientX - rect.left));
+    return Math.min(2, Math.max(0, Math.floor((relX / rect.width) * 3)));
+  };
+
+  let lastHoverIdx = 0;
+
+  pill.addEventListener('pointerdown', e => {
+    isDown = true;
+    moved = false;
+    startX = e.clientX;
+    ind.classList.add('dragging');
+    const idx = idxFromClientX(e.clientX);
+    lastHoverIdx = idx;
+    moveNavIndicatorToIndex(idx, true);
+    window.LiquidGlassJS?.setDragIntensity(1);
+    if (pill.setPointerCapture) {
+      try { pill.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+
+  pill.addEventListener('pointermove', e => {
+    if (!isDown) return;
+    if (Math.abs(e.clientX - startX) > 4) moved = true;
+    const { rect, slotW, maxOffset } = getSlotMetrics();
+    const rawX = (e.clientX - rect.left) - slotW / 2 - 5;
+    const clampedX = Math.max(0, Math.min(maxOffset, rawX));
+    ind.style.transform = `translateX(${clampedX}px) scale(1.16, 1.2)`;
+    window.LiquidGlassJS?.setDragIntensity(1);
+
+    const hoverIdx = idxFromClientX(e.clientX);
+    btns.forEach((b, i) => b.classList.toggle('active', i === hoverIdx));
+    if (hoverIdx !== lastHoverIdx) {
+      lastHoverIdx = hoverIdx;
+      NAV_SCREENS.forEach((id, i) => {
+        const el = $(id);
+        if (el) el.classList.toggle('hidden', i !== hoverIdx);
+      });
+      if (NAV_SCREENS[hoverIdx] === 'recipesView') {
+        renderPantryChips();
+        if (items.length > 0 && $('recipeResults')?.children.length === 0) {
+          findRecipesWithAllFridge();
+        }
+      }
+    }
+  });
+
+  const finishNavDrag = e => {
+    if (!isDown) return;
+    isDown = false;
+    ind.classList.remove('dragging');
+    window.LiquidGlassJS?.setDragIntensity(0);
+    const targetIdx = idxFromClientX(e.clientX);
+    showScreen(NAV_SCREENS[targetIdx]);
+  };
+
+  pill.addEventListener('pointerup', finishNavDrag);
+  pill.addEventListener('pointercancel', finishNavDrag);
+
+  // Horizontal Page Swipe across app-shell (Home <-> Recipes <-> Profile)
+  const shell = document.querySelector('.app-shell');
+  if (shell) {
+    let pStartX = 0, pStartY = 0, pTracking = false;
+    shell.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest('.wire-swipe-item, .filter-chips-scroll, .chips-container, input, select, textarea, .floating-navbar, .add-bottom-sheet, .recipe-detail-sheet')) {
+        pTracking = false;
+        return;
+      }
+      if ($('addView')?.classList.contains('open') || $('recipeDetailCard')?.classList.contains('open')) {
+        pTracking = false;
+        return;
+      }
+      pTracking = true;
+      pStartX = e.clientX;
+      pStartY = e.clientY;
+    });
+
+    shell.addEventListener('pointerup', e => {
+      if (!pTracking) return;
+      pTracking = false;
+      const dx = e.clientX - pStartX;
+      const dy = e.clientY - pStartY;
+      if (Math.abs(dx) < 52 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+
+      const curIdx = NAV_SCREENS.findIndex(id => !$(id)?.classList.contains('hidden'));
+      const nextIdx = dx < 0 ? Math.min(2, curIdx + 1) : Math.max(0, curIdx - 1);
+      if (nextIdx !== curIdx) {
+        showScreen(NAV_SCREENS[nextIdx]);
+      }
+    });
+    shell.addEventListener('pointercancel', () => { pTracking = false; });
+  }
+
+  requestAnimationFrame(() => window.LiquidGlassJS?.refresh());
+  window.addEventListener('resize', () => {
+    const activeIdx = Math.max(0, btns.findIndex(b => b.classList.contains('active')));
+    moveNavIndicatorToIndex(activeIdx, false);
+    window.LiquidGlassJS?.refresh();
+  });
+})();
+if ($('navAddBtn')) $('navAddBtn').onclick = openAddSheet;
+if ($('closeAddSheetBtn')) $('closeAddSheetBtn').onclick = closeAddSheet;
+if ($('addSheetBackdrop')) $('addSheetBackdrop').onclick = closeAddSheet;
+if ($('recipeSheetBackdrop')) $('recipeSheetBackdrop').onclick = closeRecipeDetail;
+if ($('brandBtn')) $('brandBtn').onclick = () => showScreen('homeView');
+if ($('topSearchBtn')) {
+  const topBar = $('topBar');
+  const searchInput = $('searchBar');
+  const closeBtn = $('closeTopSearchBtn');
+
+  const openTopSearch = () => {
+    if (!topBar || !searchInput) return;
+    topBar.classList.add('search-open');
+    setTimeout(() => searchInput.focus(), 60);
+  };
+
+  const closeTopSearch = () => {
+    if (!topBar || !searchInput) return;
+    topBar.classList.remove('search-open');
+    if (searchInput.value) {
+      searchInput.value = '';
+      searchQuery = '';
+      render();
     }
   };
-});
+
+  $('topSearchBtn').onclick = () => {
+    const onRecipes = !$('recipesView')?.classList.contains('hidden');
+    if (!topBar?.classList.contains('search-open')) {
+      openTopSearch();
+    } else if (onRecipes && searchInput?.value.trim()) {
+      searchRecipes(searchInput.value.trim());
+    } else {
+      searchInput?.focus();
+    }
+  };
+
+  if (closeBtn) closeBtn.onclick = closeTopSearch;
+
+  if (searchInput) {
+    searchInput.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeTopSearch();
+      } else if (e.key === 'Enter') {
+        const val = searchInput.value.trim();
+        const onRecipes = !$('recipesView')?.classList.contains('hidden');
+        if (onRecipes && val) {
+          $('recipeQuery').value = val;
+          searchRecipes(val);
+        } else if (val) {
+          showScreen('homeView');
+        }
+      }
+    });
+  }
+}
+
+// Drag down on the iOS sheet grabber to dismiss
+(() => {
+  const grabber = $('sheetGrabber');
+  const sheet = $('addView');
+  if (!grabber || !sheet) return;
+  let startY = 0;
+  let dragY = 0;
+  let dragging = false;
+
+  grabber.addEventListener('pointerdown', e => {
+    dragging = true;
+    startY = e.clientY;
+    dragY = 0;
+    sheet.style.transition = 'none';
+    if (grabber.setPointerCapture) {
+      try { grabber.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+
+  grabber.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    dragY = Math.max(0, e.clientY - startY);
+    sheet.style.transform = `translateX(-50%) translateY(${dragY}px)`;
+  });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    sheet.style.transition = '';
+    if (dragY > 80) {
+      closeAddSheet();
+    } else {
+      sheet.style.transform = '';
+    }
+  };
+  grabber.addEventListener('pointerup', endDrag);
+  grabber.addEventListener('pointercancel', endDrag);
+})();
+
+if ($('profileAvatarBtn')) {
+  $('profileAvatarBtn').onclick = cycleProfileAvatar;
+}
+
+if ($('addShoppingBtn') && $('shoppingInput')) {
+  const handleAddShop = () => {
+    const val = $('shoppingInput').value.trim();
+    if (!val) return;
+    addShoppingItem(val);
+    $('shoppingInput').value = '';
+  };
+  $('addShoppingBtn').onclick = handleAddShop;
+  $('shoppingInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleAddShop();
+  });
+}
+
+if ($('logoutBtn')) {
+  $('logoutBtn').onclick = () => {
+    cfg.token = '';
+    localStorage.setItem('sa_cfg', JSON.stringify(cfg));
+    initSettingsUI();
+    $('settingsSection').classList.remove('hidden');
+    updateConnectionStatus(false, 'Logged out');
+    showToast('Token cleared. Enter a new token to reconnect.', 'info');
+  };
+}
 
 $('toggleSettingsBtn').onclick = () => {
   $('settingsSection').classList.toggle('hidden');
@@ -909,6 +2529,10 @@ document.querySelectorAll('.filter-tab').forEach(tab => {
 // Initialization
 initSettingsUI();
 initPresets();
+renderPantryStaples();
+renderDietPrefs();
+renderShoppingList();
+updateImpactStatsUI();
 load();
 
 // Poll GitHub every 5 seconds & when tab gains focus so Arduino deletions sync live
