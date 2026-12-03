@@ -82,6 +82,11 @@
     "category": "Pantry"
   },
   {
+    "name": "Cheese",
+    "expiry": "2026-12-24",
+    "category": "Dairy"
+  },
+  {
     "name": "Fries",
     "expiry": "2027-02-18",
     "qty": 5,
