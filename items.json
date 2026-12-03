@@ -67,6 +67,11 @@
     "category": "Beverages"
   },
   {
+    "name": "Meat",
+    "expiry": "2026-12-08",
+    "category": "Bakery"
+  },
+  {
     "name": "Tomato",
     "expiry": "2026-12-20",
     "category": "Pantry"
