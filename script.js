@@ -418,6 +418,9 @@ function showScreen(screenId) {
     const el = $(id);
     if (el) el.classList.toggle('hidden', id !== screenId);
   });
+  if (screenId !== 'homeView' && $('compactFridgeDock')) {
+    $('compactFridgeDock').classList.remove('visible');
+  }
 
   const activeIdx = Math.max(0, NAV_SCREENS.indexOf(screenId));
   document.querySelectorAll('.nav-btn').forEach((btn, i) => {
@@ -511,6 +514,7 @@ function updateConnectionStatus(isOnline, text = '') {
     if (label) label.textContent = text || 'Disconnected';
   }
   if ($('homeGreetingName')) $('homeGreetingName').textContent = `${prof.name}!`;
+  if ($('dockGreetingName')) $('dockGreetingName').textContent = `${prof.name}!`;
   if ($('profileDisplayName')) $('profileDisplayName').textContent = `${prof.name}!`;
   if ($('profileRepoInfo')) $('profileRepoInfo').textContent = `${cfg.owner}/${cfg.repo}`;
   if ($('profilePathInfo')) $('profilePathInfo').textContent = `File: ${prof.path}`;
@@ -935,10 +939,15 @@ function updateSummaryCard() {
     el.style.display = count > 0 ? 'block' : 'none';
     el.style.width = `${(count / tot) * 100}%`;
   };
+  if ($('dockTotalCount')) $('dockTotalCount').textContent = items.length;
   setSeg('segFresh', cFresh);
   setSeg('segWarn', cWarn);
   setSeg('segDanger', cDanger);
   setSeg('segExpired', cExpired);
+  setSeg('dockSegFresh', cFresh);
+  setSeg('dockSegWarn', cWarn);
+  setSeg('dockSegDanger', cDanger);
+  setSeg('dockSegExpired', cExpired);
 }
 
 // Render the inventory list
@@ -2640,8 +2649,8 @@ $('searchBar').addEventListener('input', e => {
 
 // Filter tabs
 function renderHomeCategoryFilters() {
-  const container = $('homeCategoryFilters');
-  if (!container) return;
+  const containers = [$('homeCategoryFilters'), $('dockCategoryFilters')].filter(Boolean);
+  if (containers.length === 0) return;
 
   const presentCats = [...new Set(items.map(i => detectCategory(i)))];
   const fallbackCats = ['Produce', 'Deli & Processed Meats', 'Dairy', 'Eggs', 'Meat & Poultry', 'Seafood', 'Desserts', 'Snacks'];
@@ -2650,50 +2659,59 @@ function renderHomeCategoryFilters() {
     if (!cats.includes(c)) cats.push(c);
   });
 
-  container.innerHTML = '';
-  cats.forEach(cat => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'filter-cat-pill' + (currentCategoryFilter === cat ? ' active' : '');
-    btn.textContent = cat;
-    btn.onclick = () => {
-      currentCategoryFilter = (currentCategoryFilter === cat) ? '' : cat;
-      updateFilterBarUI();
-      render();
-    };
-    container.appendChild(btn);
+  containers.forEach(container => {
+    container.innerHTML = '';
+    cats.forEach(cat => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'filter-cat-pill' + (currentCategoryFilter === cat ? ' active' : '');
+      btn.textContent = cat;
+      btn.onclick = () => {
+        currentCategoryFilter = (currentCategoryFilter === cat) ? '' : cat;
+        updateFilterBarUI();
+        render();
+      };
+      container.appendChild(btn);
+    });
   });
   updateFilterBarUI();
 }
 
 function updateFilterBarUI() {
-  const allBtn = $('filterAllBtn');
-  const toggleBtn = $('filterToggleBtn');
   const isAll = (currentFilter === 'all' && !currentCategoryFilter);
-  if (allBtn) allBtn.classList.toggle('active', isAll);
-  if (toggleBtn) toggleBtn.classList.toggle('active', currentFilter !== 'all');
+  [$('filterAllBtn'), $('dockFilterAllBtn')].forEach(b => {
+    if (b) b.classList.toggle('active', isAll);
+  });
+  [$('filterToggleBtn'), $('dockFilterToggleBtn')].forEach(b => {
+    if (b) b.classList.toggle('active', currentFilter !== 'all');
+  });
   document.querySelectorAll('.status-filter-pill').forEach(p => {
     p.classList.toggle('active', p.dataset.status === currentFilter);
   });
 }
 
-if ($('filterAllBtn')) {
-  $('filterAllBtn').onclick = () => {
+[$('filterAllBtn'), $('dockFilterAllBtn')].forEach(btn => {
+  if (!btn) return;
+  btn.onclick = () => {
     currentFilter = 'all';
     currentCategoryFilter = '';
     updateFilterBarUI();
     render();
   };
-}
+});
 
-if ($('filterToggleBtn')) {
-  $('filterToggleBtn').onclick = () => {
+[$('filterToggleBtn'), $('dockFilterToggleBtn')].forEach(btn => {
+  if (!btn) return;
+  btn.onclick = () => {
     const drawer = $('statusFilterDrawer');
     if (!drawer) return;
     const isHidden = drawer.classList.toggle('hidden');
-    $('filterToggleBtn').setAttribute('aria-expanded', String(!isHidden));
+    if ($('filterToggleBtn')) $('filterToggleBtn').setAttribute('aria-expanded', String(!isHidden));
+    if (!isHidden && window.scrollY > 120) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
-}
+});
 
 document.querySelectorAll('.status-filter-pill').forEach(pill => {
   pill.onclick = () => {
@@ -2714,48 +2732,49 @@ updateImpactStatsUI();
 showScreen('homeView');
 load();
 
-// Collapse Greeting (inline name, hide machine name) + Stored Items legend on scroll (zero-bounce)
+// GPU-Composited Fixed Compact Scroll Dock (Zero layout reflow / Zero scroll bounce!)
 (() => {
-  const stickyHeader = $('homeStickyHeader');
-  const card = document.querySelector('.fridge-summary-card');
-  if (!stickyHeader || !card) return;
-  let collapsed = false;
-  let ticking = false;
-  let lastToggleMs = 0;
+  const dock = $('compactFridgeDock');
+  const dockCard = $('compactDockCard');
+  const header = $('homeStickyHeader');
+  if (!dock || !header) return;
 
-  const updateSummaryCollapse = () => {
+  let shown = false;
+  let ticking = false;
+
+  const updateDock = () => {
     ticking = false;
     const homeVisible = !$('homeView')?.classList.contains('hidden');
-    if (!homeVisible) return;
-    const now = performance.now();
-    if (now - lastToggleMs < 320) return;
+    if (!homeVisible) {
+      if (shown) {
+        shown = false;
+        dock.classList.remove('visible');
+        dock.setAttribute('aria-hidden', 'true');
+      }
+      return;
+    }
 
-    const y = window.scrollY || 0;
-    if (!collapsed && y > 85) {
-      collapsed = true;
-      lastToggleMs = now;
-      stickyHeader.classList.add('collapsed');
-      card.classList.add('collapsed');
-    } else if (collapsed && y <= 10) {
-      collapsed = false;
-      lastToggleMs = now;
-      stickyHeader.classList.remove('collapsed');
-      card.classList.remove('collapsed');
+    const rect = header.getBoundingClientRect();
+    const shouldShow = rect.bottom < 72;
+    if (shouldShow !== shown) {
+      shown = shouldShow;
+      dock.classList.toggle('visible', shown);
+      dock.setAttribute('aria-hidden', String(!shown));
     }
   };
 
   window.addEventListener('scroll', () => {
     if (!ticking) {
       ticking = true;
-      requestAnimationFrame(updateSummaryCollapse);
+      requestAnimationFrame(updateDock);
     }
   }, { passive: true });
 
-  card.addEventListener('click', () => {
-    if (collapsed) {
+  if (dockCard) {
+    dockCard.addEventListener('click', () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  });
+    });
+  }
 })();
 
 // Pull-to-Refresh (never blocks native Safari/Chrome PTR, also works in iOS standalone PWA)

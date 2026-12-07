@@ -43,6 +43,35 @@
       </div>
     </header>
 
+    <!-- Compact Fixed Scroll Dock (GPU-composited, zero reflow/lag on scroll) -->
+    <div id="compactFridgeDock" class="compact-fridge-dock" aria-hidden="true">
+      <div class="compact-dock-inner">
+        <div class="compact-dock-card" id="compactDockCard">
+          <div class="compact-dock-top">
+            <span class="compact-dock-greet">Hello, <strong id="dockGreetingName">Main Fridge!</strong></span>
+            <span class="compact-dock-stored">Stored <span class="stored-pill" id="dockTotalCount">0</span></span>
+          </div>
+          <div class="summary-progress-track">
+            <div class="seg-fresh" id="dockSegFresh" style="width:0%"></div>
+            <div class="seg-warn" id="dockSegWarn" style="width:0%"></div>
+            <div class="seg-danger" id="dockSegDanger" style="width:0%"></div>
+            <div class="seg-expired" id="dockSegExpired" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="filter-chips-scroll compact-dock-filters" id="dockFilterBar">
+          <button type="button" class="filter-tab active" data-dock-all="1" id="dockFilterAllBtn">All</button>
+          <button type="button" class="filter-outline-btn" id="dockFilterToggleBtn">
+            <svg class="filter-funnel-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
+            </svg>
+            <span>Filters</span>
+          </button>
+          <span class="filter-divider" aria-hidden="true"></span>
+          <div class="filter-cat-chips" id="dockCategoryFilters"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- ==================== SCREEN 1: HOME ==================== -->
     <main id="homeView" class="screen-view">
       <div class="home-sticky-header" id="homeStickyHeader">
