@@ -2697,14 +2697,14 @@ renderShoppingList();
 updateImpactStatsUI();
 load();
 
-// Pull-to-Refresh (works on Safari, iOS Home Screen PWA, Android & Touch)
+// Pull-to-Refresh (never blocks native Safari/Chrome PTR, also works in iOS standalone PWA)
 (() => {
   const ptr = $('ptrIndicator');
   const ptrText = $('ptrText');
   if (!ptr || !ptrText) return;
 
-  const THRESHOLD = 64;
-  const MAX_PULL = 96;
+  const THRESHOLD = 60;
+  const MAX_PULL = 90;
   let startY = 0;
   let startX = 0;
   let pulling = false;
@@ -2719,7 +2719,7 @@ load();
     ptrText.textContent = 'Pull to refresh';
   };
 
-  window.addEventListener('touchstart', e => {
+  document.addEventListener('touchstart', e => {
     if (isRefreshing || e.touches.length !== 1) return;
     if (window.scrollY > 2) return;
     if ($('addView')?.classList.contains('open') || $('recipeDetailCard')?.classList.contains('open')) return;
@@ -2731,31 +2731,31 @@ load();
     pullDist = 0;
   }, { passive: true });
 
-  window.addEventListener('touchmove', e => {
+  document.addEventListener('touchmove', e => {
     if (!pulling || isRefreshing || e.touches.length !== 1) return;
     const dy = e.touches[0].clientY - startY;
     const dx = Math.abs(e.touches[0].clientX - startX);
 
-    if (dy <= 0 || dx > dy * 1.1 || window.scrollY > 2) {
+    if (dy <= 0 || dx > dy * 1.2 || window.scrollY > 2) {
       if (pullDist === 0) pulling = false;
       return;
     }
 
-    if (e.cancelable) e.preventDefault();
+    // Never call preventDefault() so native Safari/Chrome pull-to-refresh stays 100% enabled!
     pullDist = Math.min(MAX_PULL, dy * 0.55);
     ptr.classList.add('pulling', 'visible');
     ptr.style.height = `${Math.round(pullDist)}px`;
 
     if (pullDist >= THRESHOLD) {
       ptr.classList.add('ready');
-      ptrText.textContent = 'Release to sync';
+      ptrText.textContent = 'Release to refresh';
     } else {
       ptr.classList.remove('ready');
       ptrText.textContent = 'Pull to refresh';
     }
-  }, { passive: false });
+  }, { passive: true });
 
-  window.addEventListener('touchend', async () => {
+  document.addEventListener('touchend', async () => {
     if (!pulling || isRefreshing) return;
     pulling = false;
     ptr.classList.remove('pulling');
@@ -2765,20 +2765,20 @@ load();
       ptr.classList.remove('ready');
       ptr.classList.add('refreshing', 'visible');
       ptr.style.height = '48px';
-      ptrText.textContent = 'Syncing...';
+      ptrText.textContent = 'Refreshing...';
       try {
         await load();
       } catch (_) {}
       setTimeout(() => {
         isRefreshing = false;
         resetPtr();
-      }, 320);
+      }, 300);
     } else {
       resetPtr();
     }
   }, { passive: true });
 
-  window.addEventListener('touchcancel', () => {
+  document.addEventListener('touchcancel', () => {
     if (!isRefreshing) resetPtr();
   }, { passive: true });
 })();
