@@ -2714,6 +2714,41 @@ updateImpactStatsUI();
 showScreen('homeView');
 load();
 
+// Collapse Stored Items legend while scrolling down (keeps header + segmented bar sticky)
+(() => {
+  const card = document.querySelector('.fridge-summary-card');
+  if (!card) return;
+  let collapsed = false;
+  let ticking = false;
+
+  const updateSummaryCollapse = () => {
+    ticking = false;
+    const homeVisible = !$('homeView')?.classList.contains('hidden');
+    if (!homeVisible) return;
+    const y = window.scrollY || 0;
+    if (!collapsed && y > 90) {
+      collapsed = true;
+      card.classList.add('collapsed');
+    } else if (collapsed && y < 30) {
+      collapsed = false;
+      card.classList.remove('collapsed');
+    }
+  };
+
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(updateSummaryCollapse);
+    }
+  }, { passive: true });
+
+  card.addEventListener('click', () => {
+    if (collapsed) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+})();
+
 // Pull-to-Refresh (never blocks native Safari/Chrome PTR, also works in iOS standalone PWA)
 (() => {
   const ptr = $('ptrIndicator');
