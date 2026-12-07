@@ -146,7 +146,17 @@ let selectedAddCategory = 'Produce';
 let consumedCount = parseInt(localStorage.getItem('sa_consumed_count') || '0', 10) || 0;
 let wastedCount = parseInt(localStorage.getItem('sa_wasted_count') || '0', 10) || 0;
 
-const AVATAR_CHOICES = ['🥑', '🧑‍🍳', '🧊', '🍱', '🍓', '🥩', '🥛', '🍳'];
+const AVATAR_SVGS = {
+  user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 19.5C5.6 16.2 8.4 14.5 12 14.5C15.6 14.5 18.4 16.2 19 19.5"/></svg>',
+  chef: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 14.5C4.6 14.2 3.5 12.6 3.8 10.7C4 9.1 5.4 8 7 8C7.6 5.9 9.6 4.5 12 4.5C14.4 4.5 16.4 5.9 17 8C18.6 8 20 9.1 20.2 10.7C20.5 12.6 19.4 14.2 17.5 14.5V18.5C17.5 19.3 16.8 20 16 20H8C7.2 20 6.5 19.3 6.5 18.5V14.5Z"/><line x1="7" y1="16.5" x2="17" y2="16.5"/></svg>',
+  fridge: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><line x1="6" y1="10" x2="18" y2="10"/><line x1="9" y1="6.5" x2="9" y2="7.8"/><line x1="9" y1="13" x2="9" y2="15.5"/></svg>',
+  leaf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c2-8 7-13 14-14-1 7-6 12-14 14z"/><line x1="5" y1="19" x2="12" y2="12"/></svg>',
+  sparkle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2C12 20.2 4.5 15.4 4.5 9.6C4.5 7 6.5 5 9 5C10.6 5 11.7 5.8 12 6.8C12.3 5.8 13.4 5 15 5C17.5 5 19.5 7 19.5 9.6C19.5 15.4 12 20.2 12 20.2Z"/></svg>',
+  utensils: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v7a2.5 2.5 0 0 0 5 0V3M8.5 3v18M16 3v18M16 3c2.5 1 3 4 3 6.5h-3"/></svg>',
+  cup: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h11v6a5.5 5.5 0 0 1-11 0V8z"/><path d="M16 9.5h2a2.5 2.5 0 0 1 0 5h-2"/><line x1="6" y1="20" x2="15" y2="20"/></svg>'
+};
+const AVATAR_CHOICES = Object.keys(AVATAR_SVGS);
 let profileAvatars = {};
 try {
   profileAvatars = JSON.parse(localStorage.getItem('sa_profile_avatars') || '{}') || {};
@@ -155,12 +165,15 @@ try {
 }
 
 function getProfileAvatar() {
-  return profileAvatars[activeProfileId] || '🥑';
+  const saved = profileAvatars[activeProfileId];
+  return (saved && AVATAR_SVGS[saved]) ? saved : 'user';
 }
 
 function syncAvatarIcons(avatar = getProfileAvatar()) {
-  if ($('profileAvatarEmoji')) $('profileAvatarEmoji').textContent = avatar;
-  if ($('topAvatarEmoji')) $('topAvatarEmoji').textContent = avatar;
+  const key = AVATAR_SVGS[avatar] ? avatar : 'user';
+  const markup = AVATAR_SVGS[key];
+  if ($('profileAvatarEmoji')) $('profileAvatarEmoji').innerHTML = markup;
+  if ($('topAvatarEmoji')) $('topAvatarEmoji').innerHTML = markup;
 }
 
 function cycleProfileAvatar() {
@@ -169,6 +182,16 @@ function cycleProfileAvatar() {
   profileAvatars[activeProfileId] = next;
   localStorage.setItem('sa_profile_avatars', JSON.stringify(profileAvatars));
   syncAvatarIcons(next);
+}
+
+function setAddPreviewIcon(name, category) {
+  const preview = $('emojiPreview');
+  if (!preview) return;
+  const resolvedCat = (category && CATEGORY_GRAPHIC_MAP[category])
+    ? category
+    : detectCategory({ name, category });
+  const entry = CATEGORY_GRAPHIC_MAP[resolvedCat] || CATEGORY_GRAPHIC_MAP['Produce'];
+  preview.innerHTML = `<img class="preview-png-icon" src="${entry.icon}" alt="${escapeHtml(resolvedCat)}">`;
 }
 
 function toLocalIsoDate(date) {
@@ -776,10 +799,7 @@ function initPresets() {
       d.setDate(d.getDate() + days);
       $('date').value = d.toLocaleDateString('en-CA');
 
-      // If item name is empty, suggest the emoji
-      if (!$('name').value) {
-        $('emojiPreview').textContent = chip.dataset.emoji || '🥑';
-      }
+      setAddPreviewIcon($('name').value, selectedAddCategory);
     };
   });
 }
@@ -821,7 +841,7 @@ async function addItem() {
     nameInput.value = '';
     dateInput.value = '';
     if (qtyInput) qtyInput.value = '1';
-    $('emojiPreview').textContent = '🥑';
+    setAddPreviewIcon('', selectedAddCategory);
     render();
     recordDailyStreakCheckIn();
     showToast(`Added ${name}! Arduino will update.`, 'success');
@@ -1127,9 +1147,8 @@ function escapeHtml(text) {
 // Live emoji detection on name input
 $('name').addEventListener('input', e => {
   const val = e.target.value;
-  const emoji = getEmojiForName(val);
+  setAddPreviewIcon(val, detectCategory({ name: val }));
   const preview = $('emojiPreview');
-  preview.textContent = emoji;
   preview.classList.remove('bounce');
   void preview.offsetWidth; // Trigger reflow for animation
   preview.classList.add('bounce');
@@ -1426,7 +1445,7 @@ function moveShoppingItemToFridge(id) {
   openAddSheet();
   if ($('name')) {
     $('name').value = item.name;
-    if ($('emojiPreview')) $('emojiPreview').textContent = getEmojiForName(item.name);
+    setAddPreviewIcon(item.name, detectCategory(item));
   }
 }
 
@@ -1448,7 +1467,7 @@ function renderShoppingList() {
     li.innerHTML = `
       <label class="shopping-item-left">
         <input type="checkbox" ${item.done ? 'checked' : ''}>
-        <span>${getEmojiForName(item.name)}</span>
+        <img class="pantry-mini-icon" src="${(CATEGORY_GRAPHIC_MAP[detectCategory(item)] || CATEGORY_GRAPHIC_MAP['Produce']).icon}" alt="">
         <span class="shopping-item-name">${escapeHtml(item.name)}</span>
       </label>
       <div class="shopping-item-actions">
@@ -1670,7 +1689,7 @@ function renderPantryChips() {
       chip.innerHTML = `
         <span class="pantry-chip-main">
           <span class="pantry-dot ${dotClass}"></span>
-          <span>${getEmojiForName(clean)}</span>
+          <img class="pantry-mini-icon" src="${(CATEGORY_GRAPHIC_MAP[detectCategory({ name: clean })] || CATEGORY_GRAPHIC_MAP['Produce']).icon}" alt="">
           <span class="pantry-chip-label">${escapeHtml(label)}</span>
         </span>
         <span class="pantry-days">(${days}d)</span>

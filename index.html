@@ -17,13 +17,18 @@
     <!-- Top App Bar (Clean PFP with status dot + expanding top search bar) -->
     <header class="top-bar" id="topBar">
       <button type="button" id="brandBtn" class="circle-icon-btn top-pfp-btn" title="Spoiler Alert Home" aria-label="Home">
-        <span id="topAvatarEmoji">🥑</span>
+        <span id="topAvatarEmoji" class="avatar-svg-host"></span>
         <span class="status-dot pfp-status-dot" id="statusDot" aria-label="Sync status"></span>
       </button>
       <div class="top-search-pill" id="topSearchPill">
         <input id="searchBar" placeholder="Search fridge or recipes..." class="top-search-input" autocomplete="off">
         <button type="button" id="closeTopSearchBtn" class="top-search-close" title="Close search" aria-label="Close search">✕</button>
-        <button type="button" id="topSearchBtn" class="top-search-trigger" title="Search" aria-label="Search">🔍</button>
+        <button type="button" id="topSearchBtn" class="top-search-trigger" title="Search" aria-label="Search">
+          <svg class="ui-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <line x1="16" y1="16" x2="20.5" y2="20.5" />
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -100,7 +105,14 @@
         </div>
         <ul id="list" class="wire-item-list"></ul>
         <div id="emptyState" class="empty-state">
-          <div class="empty-icon">🥬</div>
+          <div class="empty-icon">
+            <svg class="empty-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6" y="3" width="12" height="18" rx="3" />
+              <line x1="6" y1="10" x2="18" y2="10" />
+              <line x1="9" y1="6.5" x2="9" y2="7.8" />
+              <line x1="9" y1="13" x2="9" y2="15.5" />
+            </svg>
+          </div>
           <p class="empty-title">Your fridge is empty!</p>
           <p class="empty-sub">Tap the <strong>+</strong> button below to add fresh items and sync with your Arduino.</p>
         </div>
@@ -122,7 +134,7 @@
         <div class="field-block">
           <label for="name">Item Name</label>
           <div class="pill-input-wrap">
-            <span class="emoji-preview" id="emojiPreview">🥩</span>
+            <span class="emoji-preview" id="emojiPreview"><img class="preview-png-icon" src="icons/produce.png" alt="Produce"></span>
             <input id="name" placeholder="Enter Item Name" maxlength="20" autocomplete="off">
           </div>
         </div>
@@ -180,16 +192,37 @@
 
       <section class="pantry-filter-card">
         <div class="recipe-search-box">
-          <span class="recipe-search-icon" aria-hidden="true">🔍</span>
+          <span class="recipe-search-icon" aria-hidden="true">
+            <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="6.5" />
+              <line x1="16" y1="16" x2="20.5" y2="20.5" />
+            </svg>
+          </span>
           <input id="recipeQuery" placeholder="Search recipes or ingredient..." class="recipe-search-input">
           <button type="button" id="recipeSearchBtn" class="btn-primary recipe-search-btn">Search</button>
         </div>
         <div class="recipe-quick-modes" role="group" aria-label="Recipe filters">
-          <button type="button" id="matchAllBtn" class="recipe-mode-btn">✨ Explore</button>
-          <button type="button" id="showFavoritesBtn" class="recipe-mode-btn">❤️ Favorites</button>
+          <button type="button" id="matchAllBtn" class="recipe-mode-btn">
+            <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
+            </svg>
+            <span>Explore</span>
+          </button>
+          <button type="button" id="showFavoritesBtn" class="recipe-mode-btn">
+            <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 20.2C12 20.2 4.5 15.4 4.5 9.6C4.5 7 6.5 5 9 5C10.6 5 11.7 5.8 12 6.8C12.3 5.8 13.4 5 15 5C17.5 5 19.5 7 19.5 9.6C19.5 15.4 12 20.2 12 20.2Z" />
+            </svg>
+            <span>Favorites</span>
+          </button>
         </div>
         <div class="pantry-section-head" id="pantrySectionHead">
-          <span class="card-title">🧺 Ingredients You Have</span>
+          <span class="card-title title-with-icon">
+            <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 10h16l-1.5 9a2 2 0 0 1-2 1.6h-9a2 2 0 0 1-2-1.6L4 10z" />
+              <path d="M8.5 10L12 5l3.5 5" />
+            </svg>
+            <span>Ingredients You Have</span>
+          </span>
           <button type="button" id="pantryExpandBtn" class="pantry-expand-btn" aria-expanded="false">Expand ▾</button>
         </div>
         <div id="pantryChips" class="pantry-grid"></div>
@@ -202,7 +235,12 @@
       <!-- Recipe Cards Stack -->
       <div id="recipeResults" class="recipe-stack"></div>
       <div id="recipeEmptyState" class="empty-state">
-        <div class="empty-icon">🍳</div>
+        <div class="empty-icon">
+          <svg class="empty-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6.5 14.5C4.6 14.2 3.5 12.6 3.8 10.7C4 9.1 5.4 8 7 8C7.6 5.9 9.6 4.5 12 4.5C14.4 4.5 16.4 5.9 17 8C18.6 8 20 9.1 20.2 10.7C20.5 12.6 19.4 14.2 17.5 14.5V18.5C17.5 19.3 16.8 20 16 20H8C7.2 20 6.5 19.3 6.5 18.5V14.5Z" />
+            <line x1="7" y1="16.5" x2="17" y2="16.5" />
+          </svg>
+        </div>
         <p class="empty-title">Find recipes from your fridge</p>
         <p class="empty-sub">Tap an ingredient chip above or search any dish (salt &amp; pepper always assumed!).</p>
       </div>
@@ -216,8 +254,12 @@
     <main id="profileView" class="screen-view hidden">
       <section class="profile-hero">
         <button type="button" id="profileAvatarBtn" class="profile-avatar" title="Tap to change avatar" aria-label="Change profile avatar">
-          <span id="profileAvatarEmoji">🥑</span>
-          <span class="avatar-edit-dot" aria-hidden="true">✎</span>
+          <span id="profileAvatarEmoji" class="avatar-svg-host avatar-svg-lg"></span>
+          <span class="avatar-edit-dot" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="edit-pen-svg">
+              <path d="M16.5 4.5l3 3L8 19l-4 1 1-4L16.5 4.5z" />
+            </svg>
+          </span>
         </button>
         <div class="profile-meta">
           <h2 id="profileDisplayName">Main Fridge!</h2>
@@ -328,7 +370,14 @@
       <!-- Pantry Staples (counted as always on hand in Recipes) -->
       <section class="card profile-feature-card">
         <div class="card-header">
-          <span class="card-title">🧂 My Pantry Staples</span>
+          <span class="card-title title-with-icon">
+            <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="7" y="7" width="10" height="13" rx="2.5" />
+              <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+              <line x1="10" y1="12" x2="14" y2="12" />
+            </svg>
+            <span>My Pantry Staples</span>
+          </span>
           <span class="sub" style="font-size:0.72rem;">Counted ready in recipes</span>
         </div>
         <div id="pantryStaplesGrid" class="chips-container"></div>
@@ -337,7 +386,13 @@
       <!-- Dietary & Recipe Preferences -->
       <section class="card profile-feature-card">
         <div class="card-header">
-          <span class="card-title">🥗 Dietary &amp; Recipe Filters</span>
+          <span class="card-title title-with-icon">
+            <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 19c2-8 7-13 14-14-1 7-6 12-14 14z" />
+              <line x1="5" y1="19" x2="12" y2="12" />
+            </svg>
+            <span>Dietary &amp; Recipe Filters</span>
+          </span>
           <span class="sub" style="font-size:0.72rem;">Auto-filters Recipes tab</span>
         </div>
         <div id="dietPrefsGrid" class="chips-container"></div>
@@ -346,7 +401,14 @@
       <!-- Quick Shopping / Restock List -->
       <section class="card profile-feature-card" id="shoppingListCard">
         <div class="card-header">
-          <span class="card-title">🛒 Quick Shopping List</span>
+          <span class="card-title title-with-icon">
+            <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="9" cy="19.5" r="1.4" />
+              <circle cx="17" cy="19.5" r="1.4" />
+              <path d="M3 5h2.5l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8a1.5 1.5 0 0 0 1.4-1.1L20 8H6.5" />
+            </svg>
+            <span>Quick Shopping List</span>
+          </span>
           <span class="recipe-count-badge" id="shoppingCountBadge">0</span>
         </div>
         <div class="shopping-row">
@@ -376,7 +438,7 @@
           <label for="newAccountName">Create New Account / Fridge</label>
           <div class="account-add-row">
             <input id="newAccountName" placeholder="e.g. Hans, Dorm, Mom" maxlength="20" autocomplete="off">
-            <button type="button" id="addAccountBtn" class="btn-outline btn-sm-pad">＋ Add</button>
+            <button type="button" id="addAccountBtn" class="btn-outline btn-sm-pad">+ Add</button>
             <button type="button" id="deleteAccountBtn" class="btn-sm btn-danger-ghost hidden">Delete</button>
           </div>
         </div>
