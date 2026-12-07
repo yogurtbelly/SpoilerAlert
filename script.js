@@ -73,11 +73,142 @@ function detectCategory(item) {
   if (item && item.category) return item.category;
   const n = ((item && item.name) || '').toLowerCase();
   if (/milk|yogurt|cheese|butter|cream/.test(n)) return 'Dairy';
-  if (/meat|beef|steak|chicken|pork|bacon|fish|salmon|tuna|shrimp/.test(n)) return 'Meat';
-  if (/bread|toast|bagel|croissant|sandwich|cake|cookie/.test(n)) return 'Bakery';
+  if (/fish|salmon|tuna|shrimp|fillet|seafood/.test(n)) return 'Frozen Meat & Seafood';
+  if (/meat|beef|steak|chicken|pork|bacon|sausage/.test(n)) return 'Meat';
+  if (/cake|bolu|cookie|ice cream|dessert|brownie|donut/.test(n)) return 'Desserts';
+  if (/chip|peanut|nut|snack|cracker|fries/.test(n)) return 'Snacks';
+  if (/bread|toast|bagel|croissant|sandwich/.test(n)) return 'Bakery';
   if (/egg/.test(n)) return 'Eggs';
-  if (/rice|pasta|soup|pizza|wine|beer|juice|can/.test(n)) return 'Pantry';
+  if (/cola|soda|juice|smoothie|coffee|tea|drink|wine|beer/.test(n)) return 'Beverages';
+  if (/rice|pasta|soup|pizza|tofu|oil|flour|honey|can/.test(n)) return 'Pantry';
   return 'Produce';
+}
+
+function formatDisplayDate(isoDate) {
+  if (!isoDate || typeof isoDate !== 'string') return '';
+  const parts = isoDate.split('-');
+  if (parts.length === 3) return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  return isoDate;
+}
+
+function getFoodGraphic(name, category) {
+  const n = (name || '').toLowerCase();
+  const c = (category || '').toLowerCase();
+
+  // Salmon / Fish / Seafood
+  if (/salmon|fillet|fish|tuna|shrimp|seafood/.test(n) || c.includes('seafood') || c.includes('frozen')) {
+    return {
+      bg: '#CBE8FF',
+      svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M7 22c0-7 6-12 14-12 5 0 8 2.5 8 6.5 0 4.5-4.5 9.5-12 9.5-2.8 0-4.5-1.2-5-3-1.2 1.2-3 1.4-5-1z" fill="#FA7E5C"/>
+        <path d="M9 24.5c2 1.8 4.8 2.8 8.2 2.8 7.2 0 11.8-4.5 11.8-9.2v2.2c0 4.8-4.8 9.2-12 9.2-3.5 0-6.2-1.2-8-3v-2z" fill="#C7D2DB"/>
+        <path d="M12 14.5c3.5.5 6.5 2.5 8.5 5.5M16 11.8c3.2.8 6 2.8 7.8 5.5M20.5 10.8c2.6.9 4.7 2.5 6.1 4.6" stroke="#FFD6C9" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+      </svg>`
+    };
+  }
+  // Cake / Desserts
+  if (/cake|bolu|wortel|dessert|pastry|pie|brownie|cookie/.test(n) || c.includes('dessert') || c.includes('bakery')) {
+    return {
+      bg: '#F8BFBE',
+      svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <polygon points="8,16 28,12 28,27 8,29" fill="#FBBF24"/>
+        <polygon points="8,16 28,12 21,9 8,16" fill="#FFFFFF"/>
+        <path d="M8 20.5L28 17v3L8 23.5z" fill="#FFF7ED"/>
+        <path d="M8 25L28 21.8v2.4L8 27.4z" fill="#F59E0B"/>
+        <circle cx="19" cy="11" r="2.6" fill="#E5190A"/>
+      </svg>`
+    };
+  }
+  // Snacks / Chips / Peanuts / Nuts
+  if (/chip|peanut|nut|snack|fries|cracker/.test(n) || c.includes('snack')) {
+    return {
+      bg: '#F8DFC2',
+      svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M12.5 27.5c-3.2 0-5.5-2.3-5.5-5.3 0-2.1 1.2-3.8 2.8-4.8 1.5-.9 2.6-2 3.3-3.6.9-2.2 2.8-4.3 5.7-4.3 3.2 0 5.7 2.4 5.7 5.4 0 2.2-1.2 4-2.8 5-1.5 1-2.5 2.1-3.3 3.7-1 2.2-2.9 3.9-5.9 3.9z" fill="#D99B58"/>
+        <path d="M12.5 25.5c-2.1 0-3.6-1.4-3.6-3.4 0-1.4.8-2.5 2-3.2 1.8-1 3.1-2.4 3.9-4.3.6-1.5 1.9-3 3.9-3 2 0 3.6 1.5 3.6 3.5" fill="#E9B87E"/>
+      </svg>`
+    };
+  }
+  // Milk / Dairy
+  if (/milk|yogurt|cheese|butter|cream/.test(n) || c.includes('dairy')) {
+    return {
+      bg: '#CBE8FF',
+      svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <rect x="14.5" y="6" width="7" height="3" rx="1.2" fill="#30719B"/>
+        <path d="M15 9h6l1.8 5v14a2 2 0 0 1-2 2h-5.6a2 2 0 0 1-2-2V14L15 9z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+        <circle cx="16.5" cy="19" r="2.2" fill="#1E293B"/>
+        <circle cx="20.2" cy="23.5" r="1.8" fill="#1E293B"/>
+        <circle cx="16" cy="25" r="1.3" fill="#1E293B"/>
+      </svg>`
+    };
+  }
+  // Eggs
+  if (/egg/.test(n) || c.includes('egg')) {
+    return {
+      bg: '#F8DFC2',
+      svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M18 7c5 0 9 7.2 9 13.5 0 5-3.8 8.5-9 8.5s-9-3.5-9-8.5C9 14.2 13 7 18 7z" fill="#F2D7B6"/>
+        <ellipse cx="15" cy="14" rx="2" ry="3.5" fill="#FFF7ED" opacity="0.7"/>
+      </svg>`
+    };
+  }
+  // Meat / Steak / Chicken
+  if (/meat|beef|steak|chicken|pork|bacon|sausage/.test(n) || c.includes('meat')) {
+    return {
+      bg: '#F8BFBE',
+      svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M7 20c0-5 4.5-9.5 11.5-9.5 6.5 0 10.5 2.8 10.5 6.5 0 4.5-4.5 9.5-11.5 9.5C11 26.5 7 24 7 20z" fill="#B91C1C"/>
+        <path d="M9.5 19.2c0-3.8 3.6-7 9-7 5 0 8 2 8 4.8 0 3.3-3.5 7-8.8 7-5 0-8.2-2-8.2-4.8z" fill="#DC2626" stroke="#FEE2E2" stroke-width="1.6"/>
+        <circle cx="15" cy="18.5" r="2.2" fill="#FEE2E2"/>
+      </svg>`
+    };
+  }
+  // Fruit / Strawberry / Apple
+  if (/berry|strawberry|apple|fruit|pineapple|banana|orange|grape/.test(n) || c.includes('fruit')) {
+    return {
+      bg: '#F8BFBE',
+      svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M18 11c5.5 0 9 3.8 8 9.2-.8 4.5-4.4 8.8-8 8.8s-7.2-4.3-8-8.8C9 14.8 12.5 11 18 11z" fill="#E53935"/>
+        <path d="M12.5 12c2-2.4 4-3 5.5-3.2 1.5.2 3.5.8 5.5 3.2-2 .6-3.8.2-5.5-1-1.7 1.2-3.5 1.6-5.5 1z" fill="#4CAF50"/>
+        <circle cx="15" cy="17" r="0.9" fill="#FDE68A"/><circle cx="20.5" cy="18" r="0.9" fill="#FDE68A"/><circle cx="17.5" cy="22.5" r="0.9" fill="#FDE68A"/>
+      </svg>`
+    };
+  }
+  // Drinks / Beverages
+  if (/cola|soda|juice|smoothie|coffee|tea|drink|wine|beer/.test(n) || c.includes('beverage')) {
+    return {
+      bg: '#CBE8FF',
+      svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <line x1="22" y1="7" x2="19.5" y2="14" stroke="#E5190A" stroke-width="2" stroke-linecap="round"/>
+        <polygon points="11,13 25,13 23,28 13,28" fill="#5C4033"/>
+        <ellipse cx="18" cy="13" rx="7" ry="2.2" fill="#F3E8D2"/>
+        <rect x="14.5" y="18" width="3.5" height="3.5" rx="0.8" fill="#9A7B69" opacity="0.7"/>
+      </svg>`
+    };
+  }
+  // Pantry / Rice / Pasta / Leftovers
+  if (/rice|pasta|soup|bowl|leftover|tofu|sushi|noodle/.test(n) || c.includes('pantry') || c.includes('leftover')) {
+    return {
+      bg: '#CBE8FF',
+      svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M8 18h20c0 6-4.2 10-10 10S8 24 8 18z" fill="#30719B"/>
+        <ellipse cx="18" cy="17.5" rx="9" ry="4.5" fill="#F8FAFC"/>
+        <circle cx="14.5" cy="16" r="2.8" fill="#5CA45D"/>
+        <circle cx="21.5" cy="16.8" r="2.2" fill="#FA9B36"/>
+      </svg>`
+    };
+  }
+  // Default: Fresh Produce / Salad / Tomato / Vegetables
+  return {
+    bg: '#D2E7D6',
+    svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
+      <path d="M18 7c3 0 5 2 6 4.5 2.5.5 4 2.8 3 5.5-.8 2.4-2.5 5-9 5s-8.2-2.6-9-5c-1-2.7.5-5 3-5.5C13 9 15 7 18 7z" fill="#6BBF59"/>
+      <circle cx="13.5" cy="22.5" r="5" fill="#E53935"/>
+      <circle cx="13.5" cy="22.5" r="3.2" fill="#FF7043"/>
+      <circle cx="22.5" cy="22.5" r="4.8" fill="#388E3C"/>
+      <circle cx="22.5" cy="22.5" r="3.2" fill="#C8E6C9"/>
+    </svg>`
+  };
 }
 
 let selectedAddCategory = 'Meat';
@@ -877,37 +1008,29 @@ function render() {
     const li = document.createElement('li');
 
     let pillClass = 'pill-safe';
-    let ringColor = '#10b981';
-    let ringPct   = Math.min(100, Math.max(18, days * 12));
-    let badgeText = `${days}d left`;
+    let ringPct   = Math.min(72, Math.max(25, Math.round(75 - Math.min(days, 14) * 3.2)));
+    let badgeText = 'FRESH';
 
     if (days < 0) {
-      pillClass = 'pill-urgent';
-      ringColor = '#dc2626';
+      pillClass = 'pill-expired';
       ringPct   = 100;
-      badgeText = `Expired (${Math.abs(days)}d)`;
-    } else if (days === 0) {
+      badgeText = 'EXPIRED';
+    } else if (days <= 1) {
       pillClass = 'pill-urgent';
-      ringColor = '#ef4444';
-      ringPct   = 15;
-      badgeText = 'Today';
-    } else if (days === 1) {
-      pillClass = 'pill-urgent';
-      ringColor = '#ef4444';
-      ringPct   = 25;
-      badgeText = '1d left';
+      ringPct   = 82;
+      badgeText = 'DANGER';
     } else if (days <= 3) {
       pillClass = 'pill-warn';
-      ringColor = '#f59e0b';
-      ringPct   = Math.min(60, days * 18);
-      badgeText = `${days}d left`;
+      ringPct   = 62;
+      badgeText = 'ALERT';
     }
 
     li.className = 'wire-swipe-item';
 
-    const emoji = getEmojiForName(item.name);
     const catName = detectCategory(item);
-    const qtyTag = (item.qty && item.qty > 1) ? ` <span style="color:#6b7280;font-weight:600;">×${item.qty}</span>` : '';
+    const graphic = getFoodGraphic(item.name, catName);
+    const displayDate = formatDisplayDate(item.expiry);
+    const qtyTag = (item.qty && item.qty > 1) ? ` <span style="color:#8c9196;font-weight:600;">×${item.qty}</span>` : '';
 
     li.innerHTML = `
       <button type="button" class="swipe-delete-action" title="Delete ${escapeHtml(item.name)}" aria-label="Delete ${escapeHtml(item.name)}">
@@ -921,19 +1044,21 @@ function render() {
       </button>
       <div class="wire-item-row">
         <div class="wire-item-left">
-          <div class="ring-avatar" style="--ring-color:${ringColor};--ring-pct:${ringPct}%">
-            <div class="ring-inner">${emoji}</div>
+          <div class="ring-avatar" style="--ring-pct:${ringPct}%">
+            <div class="ring-inner">
+              <div class="ring-icon-bg" style="--icon-bg:${graphic.bg}">${graphic.svg}</div>
+            </div>
           </div>
           <div class="wire-item-info">
             <span class="wire-item-name">${escapeHtml(item.name)}${qtyTag}</span>
+            <span class="wire-item-date">${escapeHtml(displayDate)}</span>
             <div class="wire-item-meta">
               <span class="cat-mini-pill">${escapeHtml(catName)}</span>
-              <span class="wire-item-date">${item.expiry}</span>
             </div>
           </div>
         </div>
         <div class="wire-item-right">
-          <span class="days-pill ${pillClass}">${badgeText}</span>
+          <span class="days-pill ${pillClass}" title="${days < 0 ? `Expired ${Math.abs(days)}d ago` : `${days}d left`}">${badgeText}</span>
         </div>
       </div>
     `;
