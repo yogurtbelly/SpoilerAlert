@@ -349,6 +349,14 @@ function updateImpactStatsUI() {
   const rescuePct = total > 0 ? Math.round((consumedCount / total) * 100) : 100;
   if ($('wasteScorePct')) $('wasteScorePct').textContent = `${rescuePct}%`;
   if ($('foodWeightSaved')) $('foodWeightSaved').textContent = `${(consumedCount * 0.35).toFixed(1)} kg`;
+  if ($('recipeMealsCount')) {
+    let favCount = 0;
+    try {
+      const favs = JSON.parse(localStorage.getItem('sa_fav_recipes') || '[]');
+      if (Array.isArray(favs)) favCount = favs.length;
+    } catch (_) {}
+    $('recipeMealsCount').textContent = favCount;
+  }
   recordDailyStreakCheckIn();
 }
 
