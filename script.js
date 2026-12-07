@@ -2697,6 +2697,92 @@ renderShoppingList();
 updateImpactStatsUI();
 load();
 
+// Pull-to-Refresh (works on Safari, iOS Home Screen PWA, Android & Touch)
+(() => {
+  const ptr = $('ptrIndicator');
+  const ptrText = $('ptrText');
+  if (!ptr || !ptrText) return;
+
+  const THRESHOLD = 64;
+  const MAX_PULL = 96;
+  let startY = 0;
+  let startX = 0;
+  let pulling = false;
+  let pullDist = 0;
+  let isRefreshing = false;
+
+  const resetPtr = () => {
+    pulling = false;
+    pullDist = 0;
+    ptr.classList.remove('pulling', 'ready', 'visible', 'refreshing');
+    ptr.style.height = '0px';
+    ptrText.textContent = 'Pull to refresh';
+  };
+
+  window.addEventListener('touchstart', e => {
+    if (isRefreshing || e.touches.length !== 1) return;
+    if (window.scrollY > 2) return;
+    if ($('addView')?.classList.contains('open') || $('recipeDetailCard')?.classList.contains('open')) return;
+    if (e.target.closest('.floating-navbar, .add-bottom-sheet, .recipe-detail-sheet, input, select, textarea')) return;
+
+    startY = e.touches[0].clientY;
+    startX = e.touches[0].clientX;
+    pulling = true;
+    pullDist = 0;
+  }, { passive: true });
+
+  window.addEventListener('touchmove', e => {
+    if (!pulling || isRefreshing || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - startY;
+    const dx = Math.abs(e.touches[0].clientX - startX);
+
+    if (dy <= 0 || dx > dy * 1.1 || window.scrollY > 2) {
+      if (pullDist === 0) pulling = false;
+      return;
+    }
+
+    if (e.cancelable) e.preventDefault();
+    pullDist = Math.min(MAX_PULL, dy * 0.55);
+    ptr.classList.add('pulling', 'visible');
+    ptr.style.height = `${Math.round(pullDist)}px`;
+
+    if (pullDist >= THRESHOLD) {
+      ptr.classList.add('ready');
+      ptrText.textContent = 'Release to sync';
+    } else {
+      ptr.classList.remove('ready');
+      ptrText.textContent = 'Pull to refresh';
+    }
+  }, { passive: false });
+
+  window.addEventListener('touchend', async () => {
+    if (!pulling || isRefreshing) return;
+    pulling = false;
+    ptr.classList.remove('pulling');
+
+    if (pullDist >= THRESHOLD) {
+      isRefreshing = true;
+      ptr.classList.remove('ready');
+      ptr.classList.add('refreshing', 'visible');
+      ptr.style.height = '48px';
+      ptrText.textContent = 'Syncing...';
+      try {
+        await load();
+      } catch (_) {}
+      setTimeout(() => {
+        isRefreshing = false;
+        resetPtr();
+      }, 320);
+    } else {
+      resetPtr();
+    }
+  }, { passive: true });
+
+  window.addEventListener('touchcancel', () => {
+    if (!isRefreshing) resetPtr();
+  }, { passive: true });
+})();
+
 // Poll GitHub every 5 seconds & when tab gains focus so Arduino deletions sync live
 setInterval(silentSync, 5000);
 window.addEventListener('focus', silentSync);
