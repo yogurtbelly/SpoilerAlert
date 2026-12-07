@@ -87,30 +87,29 @@
             </div>
           </div>
         </section>
+        <!-- "How is My Fridge Doing?" & Filters (stays pinned on scroll) -->
+        <section class="filters-section">
+          <h2 class="summary-heading">How is My Fridge Doing?</h2>
+          <div class="filter-chips-scroll" id="filterBar">
+            <button type="button" class="filter-tab active" data-filter="all" id="filterAllBtn">All</button>
+            <button type="button" class="filter-outline-btn" id="filterToggleBtn" aria-expanded="false">
+              <svg class="filter-funnel-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
+              </svg>
+              <span>Filters</span>
+            </button>
+            <span class="filter-divider" aria-hidden="true"></span>
+            <div class="filter-cat-chips" id="homeCategoryFilters"></div>
+          </div>
+          <div class="status-filter-drawer hidden" id="statusFilterDrawer">
+            <button type="button" class="status-filter-pill status-fresh" data-status="safe">Fresh</button>
+            <button type="button" class="status-filter-pill status-alert" data-status="warn">Alert</button>
+            <button type="button" class="status-filter-pill status-danger" data-status="danger">Danger</button>
+            <button type="button" class="status-filter-pill status-expired" data-status="expired">Expired</button>
+            <button id="clearExpiredBtn" class="btn-sm btn-danger-ghost hidden">Clear Expired</button>
+          </div>
+        </section>
       </div>
-
-      <!-- "How is My Fridge Doing?" & Filters -->
-      <section class="filters-section">
-        <h2 class="summary-heading">How is My Fridge Doing?</h2>
-        <div class="filter-chips-scroll" id="filterBar">
-          <button type="button" class="filter-tab active" data-filter="all" id="filterAllBtn">All</button>
-          <button type="button" class="filter-outline-btn" id="filterToggleBtn" aria-expanded="false">
-            <svg class="filter-funnel-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
-            </svg>
-            <span>Filters</span>
-          </button>
-          <span class="filter-divider" aria-hidden="true"></span>
-          <div class="filter-cat-chips" id="homeCategoryFilters"></div>
-        </div>
-        <div class="status-filter-drawer hidden" id="statusFilterDrawer">
-          <button type="button" class="status-filter-pill status-fresh" data-status="safe">Fresh</button>
-          <button type="button" class="status-filter-pill status-alert" data-status="warn">Alert</button>
-          <button type="button" class="status-filter-pill status-danger" data-status="danger">Danger</button>
-          <button type="button" class="status-filter-pill status-expired" data-status="expired">Expired</button>
-          <button id="clearExpiredBtn" class="btn-sm btn-danger-ghost hidden">Clear Expired</button>
-        </div>
-      </section>
 
       <!-- All Items List -->
       <section class="items-section">

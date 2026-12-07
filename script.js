@@ -2714,25 +2714,31 @@ updateImpactStatsUI();
 showScreen('homeView');
 load();
 
-// Collapse Greeting (inline name, hide machine name) + Stored Items legend on scroll
+// Collapse Greeting (inline name, hide machine name) + Stored Items legend on scroll (zero-bounce)
 (() => {
   const stickyHeader = $('homeStickyHeader');
   const card = document.querySelector('.fridge-summary-card');
   if (!stickyHeader || !card) return;
   let collapsed = false;
   let ticking = false;
+  let lastToggleMs = 0;
 
   const updateSummaryCollapse = () => {
     ticking = false;
     const homeVisible = !$('homeView')?.classList.contains('hidden');
     if (!homeVisible) return;
+    const now = performance.now();
+    if (now - lastToggleMs < 320) return;
+
     const y = window.scrollY || 0;
-    if (!collapsed && y > 70) {
+    if (!collapsed && y > 85) {
       collapsed = true;
+      lastToggleMs = now;
       stickyHeader.classList.add('collapsed');
       card.classList.add('collapsed');
-    } else if (collapsed && y < 22) {
+    } else if (collapsed && y <= 10) {
       collapsed = false;
+      lastToggleMs = now;
       stickyHeader.classList.remove('collapsed');
       card.classList.remove('collapsed');
     }
@@ -2745,7 +2751,7 @@ load();
     }
   }, { passive: true });
 
-  stickyHeader.addEventListener('click', () => {
+  card.addEventListener('click', () => {
     if (collapsed) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
