@@ -45,45 +45,49 @@
 
     <!-- ==================== SCREEN 1: HOME ==================== -->
     <main id="homeView" class="screen-view">
-      <section class="greeting-block">
-        <p class="greeting-sub">Hello,</p>
-        <h1 id="homeGreetingName">Main Fridge!</h1>
-        <p class="machine-sub" id="homeMachineLabel">SpoilerAlert IoT • Arduino UNO R4 WiFi</p>
-      </section>
+      <div class="home-sticky-header" id="homeStickyHeader">
+        <section class="greeting-block">
+          <div class="greeting-line">
+            <span class="greeting-sub">Hello,</span>
+            <h1 id="homeGreetingName">Main Fridge!</h1>
+          </div>
+          <p class="machine-sub" id="homeMachineLabel">SpoilerAlert IoT • Arduino UNO R4 WiFi</p>
+        </section>
 
-      <!-- Stored Items Summary Card -->
-      <section class="summary-wrapper">
-        <div class="fridge-summary-card">
-          <div class="summary-bar-header">
-            <span>Stored Items <span class="stored-pill" id="totalCount">0</span></span>
-            <span>Amount</span>
+        <!-- Stored Items Summary Card -->
+        <section class="summary-wrapper">
+          <div class="fridge-summary-card">
+            <div class="summary-bar-header">
+              <span>Stored Items <span class="stored-pill" id="totalCount">0</span></span>
+              <span>Amount</span>
+            </div>
+            <div class="summary-progress-track" id="summaryProgressTrack">
+              <div class="seg-fresh" id="segFresh" style="width:0%"></div>
+              <div class="seg-warn" id="segWarn" style="width:0%"></div>
+              <div class="seg-danger" id="segDanger" style="width:0%"></div>
+              <div class="seg-expired" id="segExpired" style="width:0%"></div>
+            </div>
+            <div class="summary-breakdown">
+              <div class="breakdown-row">
+                <span><i class="b-dot fresh"></i>Fresh</span>
+                <strong id="countFresh">0</strong>
+              </div>
+              <div class="breakdown-row">
+                <span><i class="b-dot warn"></i>Alert</span>
+                <strong id="countWarn">0</strong>
+              </div>
+              <div class="breakdown-row">
+                <span><i class="b-dot danger"></i>Danger</span>
+                <strong id="countDanger">0</strong>
+              </div>
+              <div class="breakdown-row">
+                <span><i class="b-dot expired"></i>Expired</span>
+                <strong id="countExpired">0</strong>
+              </div>
+            </div>
           </div>
-          <div class="summary-progress-track" id="summaryProgressTrack">
-            <div class="seg-fresh" id="segFresh" style="width:0%"></div>
-            <div class="seg-warn" id="segWarn" style="width:0%"></div>
-            <div class="seg-danger" id="segDanger" style="width:0%"></div>
-            <div class="seg-expired" id="segExpired" style="width:0%"></div>
-          </div>
-          <div class="summary-breakdown">
-            <div class="breakdown-row">
-              <span><i class="b-dot fresh"></i>Fresh</span>
-              <strong id="countFresh">0</strong>
-            </div>
-            <div class="breakdown-row">
-              <span><i class="b-dot warn"></i>Alert</span>
-              <strong id="countWarn">0</strong>
-            </div>
-            <div class="breakdown-row">
-              <span><i class="b-dot danger"></i>Danger</span>
-              <strong id="countDanger">0</strong>
-            </div>
-            <div class="breakdown-row">
-              <span><i class="b-dot expired"></i>Expired</span>
-              <strong id="countExpired">0</strong>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <!-- "How is My Fridge Doing?" & Filters -->
       <section class="filters-section">
