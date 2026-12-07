@@ -48,101 +48,78 @@
       </div>
     </header>
 
-    <!-- Compact Fixed Scroll Dock (GPU-composited, zero reflow/lag on scroll) -->
-    <div id="compactFridgeDock" class="compact-fridge-dock" aria-hidden="true">
-      <div class="compact-dock-inner">
-        <div class="compact-dock-card" id="compactDockCard">
-          <div class="compact-dock-top">
-            <span class="compact-dock-stored">Stored Items <span class="stored-pill" id="dockTotalCount">0</span></span>
-          </div>
-          <div class="summary-progress-track">
-            <div class="seg-fresh" id="dockSegFresh" style="width:0%"></div>
-            <div class="seg-warn" id="dockSegWarn" style="width:0%"></div>
-            <div class="seg-danger" id="dockSegDanger" style="width:0%"></div>
-            <div class="seg-expired" id="dockSegExpired" style="width:0%"></div>
-          </div>
-        </div>
-        <div class="filter-chips-scroll compact-dock-filters" id="dockFilterBar">
-          <button type="button" class="filter-tab active" data-dock-all="1" id="dockFilterAllBtn">All</button>
-          <button type="button" class="filter-outline-btn" id="dockFilterToggleBtn">
-            <svg class="filter-funnel-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
-            </svg>
-            <span>Filters</span>
-          </button>
-          <span class="filter-divider" aria-hidden="true"></span>
-          <div class="filter-cat-chips" id="dockCategoryFilters"></div>
-        </div>
-      </div>
-    </div>
-
     <!-- ==================== SCREEN 1: HOME ==================== -->
     <main id="homeView" class="screen-view">
       <div class="home-sticky-header" id="homeStickyHeader">
-        <section class="greeting-block">
-          <div class="greeting-line">
-            <span class="greeting-sub">Hello,</span>
-            <h1 id="homeGreetingName">Main Fridge!</h1>
-          </div>
-          <p class="machine-sub" id="homeMachineLabel">SpoilerAlert IoT • Arduino UNO R4 WiFi</p>
-        </section>
+        <div class="home-sticky-inner">
+          <section class="greeting-block" id="homeGreetingBlock">
+            <div class="greeting-line">
+              <span class="greeting-sub">Hello,</span>
+              <h1 id="homeGreetingName">Main Fridge!</h1>
+            </div>
+            <p class="machine-sub" id="homeMachineLabel">SpoilerAlert IoT • Arduino UNO R4 WiFi</p>
+          </section>
 
-        <!-- Stored Items Summary Card -->
-        <section class="summary-wrapper">
-          <div class="fridge-summary-card">
-            <div class="summary-bar-header">
-              <span>Stored Items <span class="stored-pill" id="totalCount">0</span></span>
-              <span>Amount</span>
+          <!-- Stored Items Summary Card (physically shrinks legend on scroll) -->
+          <section class="summary-wrapper">
+            <div class="fridge-summary-card" id="fridgeSummaryCard">
+              <div class="summary-bar-header">
+                <span>Stored Items <span class="stored-pill" id="totalCount">0</span></span>
+                <span id="summaryAmountLabel">Amount</span>
+              </div>
+              <div class="summary-progress-track" id="summaryProgressTrack">
+                <div class="seg-fresh" id="segFresh" style="width:0%"></div>
+                <div class="seg-warn" id="segWarn" style="width:0%"></div>
+                <div class="seg-danger" id="segDanger" style="width:0%"></div>
+                <div class="seg-expired" id="segExpired" style="width:0%"></div>
+              </div>
+              <div class="summary-breakdown" id="summaryBreakdown">
+                <div class="breakdown-row">
+                  <span><i class="b-dot fresh"></i>Fresh</span>
+                  <strong id="countFresh">0</strong>
+                </div>
+                <div class="breakdown-row">
+                  <span><i class="b-dot warn"></i>Alert</span>
+                  <strong id="countWarn">0</strong>
+                </div>
+                <div class="breakdown-row">
+                  <span><i class="b-dot danger"></i>Danger</span>
+                  <strong id="countDanger">0</strong>
+                </div>
+                <div class="breakdown-row">
+                  <span><i class="b-dot expired"></i>Expired</span>
+                  <strong id="countExpired">0</strong>
+                </div>
+              </div>
             </div>
-            <div class="summary-progress-track" id="summaryProgressTrack">
-              <div class="seg-fresh" id="segFresh" style="width:0%"></div>
-              <div class="seg-warn" id="segWarn" style="width:0%"></div>
-              <div class="seg-danger" id="segDanger" style="width:0%"></div>
-              <div class="seg-expired" id="segExpired" style="width:0%"></div>
+          </section>
+
+          <!-- "How is My Fridge Doing?" & Filters (follows card smoothly as it shrinks) -->
+          <section class="filters-section">
+            <h2 class="summary-heading" id="homeSummaryHeading">How is My Fridge Doing?</h2>
+            <div class="filter-chips-scroll" id="filterBar">
+              <button type="button" class="filter-tab active" data-filter="all" id="filterAllBtn">All</button>
+              <button type="button" class="filter-outline-btn" id="filterToggleBtn" aria-expanded="false">
+                <svg class="filter-funnel-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
+                </svg>
+                <span>Filters</span>
+              </button>
+              <span class="filter-divider" aria-hidden="true"></span>
+              <div class="filter-cat-chips" id="homeCategoryFilters"></div>
             </div>
-            <div class="summary-breakdown">
-              <div class="breakdown-row">
-                <span><i class="b-dot fresh"></i>Fresh</span>
-                <strong id="countFresh">0</strong>
-              </div>
-              <div class="breakdown-row">
-                <span><i class="b-dot warn"></i>Alert</span>
-                <strong id="countWarn">0</strong>
-              </div>
-              <div class="breakdown-row">
-                <span><i class="b-dot danger"></i>Danger</span>
-                <strong id="countDanger">0</strong>
-              </div>
-              <div class="breakdown-row">
-                <span><i class="b-dot expired"></i>Expired</span>
-                <strong id="countExpired">0</strong>
-              </div>
+            <div class="status-filter-drawer hidden" id="statusFilterDrawer">
+              <button type="button" class="status-filter-pill status-fresh" data-status="safe">Fresh</button>
+              <button type="button" class="status-filter-pill status-alert" data-status="warn">Alert</button>
+              <button type="button" class="status-filter-pill status-danger" data-status="danger">Danger</button>
+              <button type="button" class="status-filter-pill status-expired" data-status="expired">Expired</button>
+              <button id="clearExpiredBtn" class="btn-sm btn-danger-ghost hidden">Clear Expired</button>
             </div>
-          </div>
-        </section>
-        <!-- "How is My Fridge Doing?" & Filters (stays pinned on scroll) -->
-        <section class="filters-section">
-          <h2 class="summary-heading">How is My Fridge Doing?</h2>
-          <div class="filter-chips-scroll" id="filterBar">
-            <button type="button" class="filter-tab active" data-filter="all" id="filterAllBtn">All</button>
-            <button type="button" class="filter-outline-btn" id="filterToggleBtn" aria-expanded="false">
-              <svg class="filter-funnel-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
-              </svg>
-              <span>Filters</span>
-            </button>
-            <span class="filter-divider" aria-hidden="true"></span>
-            <div class="filter-cat-chips" id="homeCategoryFilters"></div>
-          </div>
-          <div class="status-filter-drawer hidden" id="statusFilterDrawer">
-            <button type="button" class="status-filter-pill status-fresh" data-status="safe">Fresh</button>
-            <button type="button" class="status-filter-pill status-alert" data-status="warn">Alert</button>
-            <button type="button" class="status-filter-pill status-danger" data-status="danger">Danger</button>
-            <button type="button" class="status-filter-pill status-expired" data-status="expired">Expired</button>
-            <button id="clearExpiredBtn" class="btn-sm btn-danger-ghost hidden">Clear Expired</button>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
+      <!-- Constant-height spacer so collapsing fixed header NEVER changes page scroll height -->
+      <div id="homeHeaderSpacer" class="home-header-spacer" aria-hidden="true"></div>
 
       <!-- All Items List -->
       <section class="items-section">

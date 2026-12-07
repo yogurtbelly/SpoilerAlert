@@ -348,76 +348,42 @@ input, select, textarea {
   gap: 16px;
 }
 
-/* Screen 1: Home (Normal Flow + GPU Fixed Compact Dock on Scroll — Zero Lag/Glitch) */
+/* Screen 1: Home (Fixed Collapsible Header + Constant Spacer — Shrinks Smoothly Without Reflow Glitch!) */
 .home-sticky-header {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  will-change: opacity, transform;
-}
-
-.compact-fridge-dock {
   position: fixed;
   top: calc(60px + env(safe-area-inset-top, 0px));
   left: 0;
   right: 0;
   z-index: 760;
-  padding: 4px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  padding: 2px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
   background: var(--bg);
-  border-bottom: 1px solid rgba(126, 188, 230, 0.35);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.home-sticky-header.is-compact {
+  border-bottom-color: rgba(126, 188, 230, 0.35);
   box-shadow: 0 6px 18px rgba(54, 115, 156, 0.08);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translate3d(0, -14px, 0) scale(0.97);
-  transform-origin: top center;
-  will-change: transform, opacity;
 }
 
-.compact-fridge-dock.visible {
-  visibility: visible;
-}
-
-.compact-dock-inner {
+.home-sticky-inner {
   width: 100%;
   max-width: 430px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
-.compact-dock-card {
-  background: var(--surface);
-  border: 1.5px solid var(--primary-sky);
-  border-radius: 18px;
-  padding: 11px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  cursor: pointer;
-}
-
-.compact-dock-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.compact-dock-stored {
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: var(--text-main);
-  white-space: nowrap;
-}
-
-.compact-dock-filters {
-  padding-bottom: 0;
+.home-header-spacer {
+  height: 390px;
+  flex-shrink: 0;
+  pointer-events: none;
 }
 
 .greeting-block {
   padding: 0 2px;
+  overflow: hidden;
 }
 
 .greeting-line {
@@ -462,6 +428,7 @@ input, select, textarea {
   color: var(--text-main);
   letter-spacing: -0.025em;
   line-height: 1.15;
+  overflow: hidden;
 }
 
 .fridge-summary-card {
@@ -469,11 +436,11 @@ input, select, textarea {
   color: var(--text-main);
   border: 1.5px solid var(--primary-sky);
   border-radius: 22px;
-  padding: 16px 18px;
+  padding: 15px 18px;
   box-shadow: 0 4px 16px rgba(126, 188, 230, 0.12);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .summary-bar-header {

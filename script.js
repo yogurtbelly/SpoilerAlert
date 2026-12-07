@@ -2790,62 +2790,116 @@ updateImpactStatsUI();
 showScreen('homeView');
 load();
 
-// Scroll-Linked GPU Cross-Morph into Fixed Compact Dock (120fps, zero reflow/bounce)
+// Scroll-Linked Physically Shrinking Fixed Header (Zero bounce: spacer height never changes!)
 (() => {
-  const dock = $('compactFridgeDock');
-  const dockCard = $('compactDockCard');
-  const topGreet = $('topBarCompactGreet');
   const header = $('homeStickyHeader');
-  if (!dock || !header) return;
+  const inner = header?.querySelector('.home-sticky-inner');
+  const spacer = $('homeHeaderSpacer');
+  const greetBlock = $('homeGreetingBlock');
+  const card = $('fridgeSummaryCard');
+  const breakdown = $('summaryBreakdown');
+  const amountLbl = $('summaryAmountLabel');
+  const heading = $('homeSummaryHeading');
+  const topGreet = $('topBarCompactGreet');
+  if (!header || !inner || !spacer || !greetBlock || !card || !breakdown || !heading) return;
 
-  const START_Y = 70;
-  const END_Y = 165;
+  let greetH = 0;
+  let breakdownH = 0;
+  let headingH = 0;
   let ticking = false;
 
-  const applyProgress = p => {
-    const ease = 1 - Math.pow(1 - p, 3);
-    const isVisible = p > 0.01;
-    dock.classList.toggle('visible', isVisible);
-    dock.style.opacity = ease.toFixed(3);
-    dock.style.transform = `translate3d(0, ${((1 - ease) * -14).toFixed(2)}px, 0) scale(${(0.97 + ease * 0.03).toFixed(4)})`;
-    dock.style.pointerEvents = p > 0.6 ? 'auto' : 'none';
-    dock.setAttribute('aria-hidden', String(p <= 0.6));
+  const measureExpanded = () => {
+    const homeVisible = !$('homeView')?.classList.contains('hidden');
+    if (!homeVisible) return;
+    greetBlock.style.maxHeight = '';
+    greetBlock.style.opacity = '';
+    greetBlock.style.marginBottom = '';
+    breakdown.style.maxHeight = '';
+    breakdown.style.opacity = '';
+    breakdown.style.marginTop = '';
+    heading.style.maxHeight = '';
+    heading.style.opacity = '';
+    heading.style.marginBottom = '';
+    inner.style.gap = '12px';
+    card.style.padding = '15px 18px';
+    card.style.gap = '10px';
 
-    if (topGreet) {
-      topGreet.style.opacity = ease.toFixed(3);
-      topGreet.style.transform = `translate3d(0, ${((1 - ease) * 6).toFixed(2)}px, 0)`;
-      topGreet.setAttribute('aria-hidden', String(p <= 0.6));
-    }
-
-    header.style.opacity = (1 - ease * 0.85).toFixed(3);
-    header.style.transform = `translate3d(0, ${(-ease * 6).toFixed(2)}px, 0)`;
+    greetH = greetBlock.scrollHeight || 96;
+    breakdownH = breakdown.scrollHeight || 136;
+    headingH = heading.scrollHeight || 30;
+    spacer.style.height = `${header.offsetHeight + 4}px`;
+    applyScrollShrink();
   };
 
-  const updateDock = () => {
+  const applyScrollShrink = () => {
     ticking = false;
     const homeVisible = !$('homeView')?.classList.contains('hidden');
     if (!homeVisible) {
-      applyProgress(0);
+      if (topGreet) {
+        topGreet.style.opacity = '0';
+        topGreet.setAttribute('aria-hidden', 'true');
+      }
       return;
     }
 
-    const y = window.scrollY || document.documentElement.scrollTop || 0;
-    const p = Math.max(0, Math.min(1, (y - START_Y) / (END_Y - START_Y)));
-    applyProgress(p);
+    const y = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+    // Smooth continuous shrink over 170px of scroll
+    const p = Math.min(1, y / 170);
+
+    // 1. Greeting block collapses smoothly while inline Hello, [Name]! glides into top bar
+    const gP = Math.min(1, p * 1.45);
+    greetBlock.style.maxHeight = `${Math.max(0, (1 - gP) * greetH).toFixed(1)}px`;
+    greetBlock.style.opacity = (1 - gP).toFixed(3);
+    greetBlock.style.marginBottom = `${(-gP * 12).toFixed(1)}px`;
+
+    if (topGreet) {
+      const tEase = Math.max(0, Math.min(1, (p - 0.18) / 0.55));
+      topGreet.style.opacity = tEase.toFixed(3);
+      topGreet.style.transform = `translate3d(0, ${((1 - tEase) * 6).toFixed(2)}px, 0)`;
+      topGreet.setAttribute('aria-hidden', String(tEase < 0.5));
+    }
+
+    // 2. Stored Items legend physically shrinks away; header + colored bar stay docked
+    const bP = Math.max(0, Math.min(1, (p - 0.1) / 0.85));
+    breakdown.style.maxHeight = `${Math.max(0, (1 - bP) * breakdownH).toFixed(1)}px`;
+    breakdown.style.opacity = Math.max(0, 1 - bP * 1.45).toFixed(3);
+    breakdown.style.marginTop = `${(1 - bP) * 2}px`;
+    if (amountLbl) amountLbl.style.opacity = Math.max(0, 1 - bP * 1.6).toFixed(3);
+
+    const padY = 15 - bP * 5;
+    const cardGap = 10 - bP * 3;
+    card.style.padding = `${padY.toFixed(1)}px 16px`;
+    card.style.gap = `${cardGap.toFixed(1)}px`;
+    card.style.borderRadius = `${(22 - bP * 5).toFixed(1)}px`;
+
+    // 3. "How is My Fridge Doing?" heading collapses so Filters bar follows right up under the card
+    const hP = Math.max(0, Math.min(1, (p - 0.15) / 0.75));
+    heading.style.maxHeight = `${Math.max(0, (1 - hP) * headingH).toFixed(1)}px`;
+    heading.style.opacity = Math.max(0, 1 - hP * 1.5).toFixed(3);
+    heading.style.marginBottom = `${(-hP * 10).toFixed(1)}px`;
+
+    inner.style.gap = `${(12 - p * 4).toFixed(1)}px`;
+    header.classList.toggle('is-compact', p > 0.45);
   };
 
   window.addEventListener('scroll', () => {
     if (!ticking) {
       ticking = true;
-      requestAnimationFrame(updateDock);
+      requestAnimationFrame(applyScrollShrink);
     }
   }, { passive: true });
 
-  if (dockCard) {
-    dockCard.addEventListener('click', () => {
+  window.addEventListener('resize', () => {
+    requestAnimationFrame(measureExpanded);
+  }, { passive: true });
+
+  card.addEventListener('click', () => {
+    if ((window.scrollY || 0) > 40) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-  }
+    }
+  });
+
+  requestAnimationFrame(measureExpanded);
 })();
 
 // Pull-to-Refresh (never blocks native Safari/Chrome PTR, also works in iOS standalone PWA)
