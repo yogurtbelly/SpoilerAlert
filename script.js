@@ -72,15 +72,28 @@ function getEmojiForName(name) {
 function detectCategory(item) {
   if (item && item.category) return item.category;
   const n = ((item && item.name) || '').toLowerCase();
-  if (/milk|yogurt|cheese|butter|cream/.test(n)) return 'Dairy';
-  if (/fish|salmon|tuna|shrimp|fillet|seafood/.test(n)) return 'Frozen Meat & Seafood';
-  if (/meat|beef|steak|chicken|pork|bacon|sausage/.test(n)) return 'Meat';
-  if (/cake|bolu|cookie|ice cream|dessert|brownie|donut/.test(n)) return 'Desserts';
-  if (/chip|peanut|nut|snack|cracker|fries/.test(n)) return 'Snacks';
-  if (/bread|toast|bagel|croissant|sandwich/.test(n)) return 'Bakery';
+  if (/milk|yogurt|cheese|butter|cream|margarine/.test(n)) return 'Dairy';
   if (/egg/.test(n)) return 'Eggs';
-  if (/cola|soda|juice|smoothie|coffee|tea|drink|wine|beer/.test(n)) return 'Beverages';
-  if (/rice|pasta|soup|pizza|tofu|oil|flour|honey|can/.test(n)) return 'Pantry';
+  if (/sausage|ham|bacon|salami|deli|hotdog|pepperoni/.test(n)) return 'Deli & Processed Meats';
+  if (/frozen.*(fish|salmon|shrimp|meat|beef|chicken)|fillet/.test(n)) return 'Frozen Meat & Seafood';
+  if (/fish|salmon|tuna|shrimp|crab|squid|seafood|sushi/.test(n)) return 'Seafood';
+  if (/meat|beef|steak|chicken|pork|turkey|duck|meatloaf/.test(n)) return 'Meat & Poultry';
+  if (/tofu|tempeh|edamame|seitan|lentil|chickpea|bean/.test(n)) return 'Plant Proteins';
+  if (/leftover|soup|stew|curry|bento/.test(n)) return 'Leftovers';
+  if (/ketchup|mayo|mustard|dressing|relish|salsa|chutney/.test(n)) return 'Condiments & Sauces';
+  if (/olive oil|oil|soy sauce|vinegar|teriyaki|oyster sauce/.test(n)) return 'Oils & Sauces';
+  if (/coffee|tea bag|cocoa|matcha|powdered drink/.test(n)) return 'Dry Beverages';
+  if (/cola|soda|juice|smoothie|drink|wine|beer|water|boba/.test(n)) return 'Beverages';
+  if (/frozen.*(berry|pea|corn|veg|fruit|spinach)/.test(n)) return 'Frozen Produce';
+  if (/frozen.*(meal|pizza|nugget|dumpling|lasagna)/.test(n)) return 'Frozen Meals';
+  if (/frozen.*(bread|waffle|pastry|bagel|croissant)/.test(n)) return 'Frozen Bakery';
+  if (/cake|bolu|cookie|ice cream|dessert|brownie|donut|pudding|pie/.test(n)) return 'Desserts';
+  if (/walnut|almond|cashew|raisin|date|dried/.test(n)) return 'Dry Produce';
+  if (/can|jar|honey|jam|pickle|tuna can|beans/.test(n)) return 'Canned & Jarred';
+  if (/rice|pasta|noodle|oat|quinoa|spaghetti|macaroni|tortilla/.test(n)) return 'Grains & Pasta';
+  if (/flour|sugar|baking|yeast|vanilla|bread/.test(n)) return 'Baking';
+  if (/salt|pepper|spice|rosemary|thyme|basil|oregano|cinnamon|paprika|garlic powder/.test(n)) return 'Spices & Seasonings';
+  if (/chip|peanut|nut|snack|cracker|fries|popcorn|pretzel/.test(n)) return 'Snacks';
   return 'Produce';
 }
 
@@ -211,7 +224,7 @@ function getFoodGraphic(name, category) {
   };
 }
 
-let selectedAddCategory = 'Meat';
+let selectedAddCategory = 'Produce';
 let consumedCount = parseInt(localStorage.getItem('sa_consumed_count') || '0', 10) || 0;
 let wastedCount = parseInt(localStorage.getItem('sa_wasted_count') || '0', 10) || 0;
 
