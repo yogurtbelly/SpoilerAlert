@@ -2811,8 +2811,8 @@ load();
       return;
     }
 
-    const rect = header.getBoundingClientRect();
-    const shouldShow = rect.bottom < 72;
+    const y = window.scrollY || document.documentElement.scrollTop || 0;
+    const shouldShow = y > 110;
     if (shouldShow !== shown) {
       shown = shouldShow;
       dock.classList.toggle('visible', shown);
