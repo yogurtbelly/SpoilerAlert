@@ -321,6 +321,7 @@ input, select, textarea {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  will-change: opacity, transform;
 }
 
 .compact-fridge-dock {
@@ -336,16 +337,13 @@ input, select, textarea {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translate3d(0, -12px, 0);
+  transform: translate3d(0, -18px, 0) scale(0.96);
+  transform-origin: top center;
   will-change: transform, opacity;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, visibility 0.2s ease;
 }
 
 .compact-fridge-dock.visible {
-  opacity: 1;
   visibility: visible;
-  pointer-events: auto;
-  transform: translate3d(0, 0, 0);
 }
 
 .compact-dock-inner {

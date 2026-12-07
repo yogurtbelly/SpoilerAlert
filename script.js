@@ -2789,35 +2789,42 @@ updateImpactStatsUI();
 showScreen('homeView');
 load();
 
-// GPU-Composited Fixed Compact Scroll Dock (Zero layout reflow / Zero scroll bounce!)
+// Scroll-Linked GPU Cross-Morph into Fixed Compact Dock (120fps, zero reflow/bounce)
 (() => {
   const dock = $('compactFridgeDock');
   const dockCard = $('compactDockCard');
   const header = $('homeStickyHeader');
   if (!dock || !header) return;
 
-  let shown = false;
+  const START_Y = 70;
+  const END_Y = 165;
   let ticking = false;
+
+  const applyProgress = p => {
+    // Smooth cubic ease-out curve
+    const ease = 1 - Math.pow(1 - p, 3);
+    const isVisible = p > 0.01;
+    dock.classList.toggle('visible', isVisible);
+    dock.style.opacity = ease.toFixed(3);
+    dock.style.transform = `translate3d(0, ${((1 - ease) * -18).toFixed(2)}px, 0) scale(${(0.96 + ease * 0.04).toFixed(4)})`;
+    dock.style.pointerEvents = p > 0.6 ? 'auto' : 'none';
+    dock.setAttribute('aria-hidden', String(p <= 0.6));
+
+    header.style.opacity = (1 - ease * 0.85).toFixed(3);
+    header.style.transform = `translate3d(0, ${(-ease * 6).toFixed(2)}px, 0)`;
+  };
 
   const updateDock = () => {
     ticking = false;
     const homeVisible = !$('homeView')?.classList.contains('hidden');
     if (!homeVisible) {
-      if (shown) {
-        shown = false;
-        dock.classList.remove('visible');
-        dock.setAttribute('aria-hidden', 'true');
-      }
+      applyProgress(0);
       return;
     }
 
     const y = window.scrollY || document.documentElement.scrollTop || 0;
-    const shouldShow = y > 110;
-    if (shouldShow !== shown) {
-      shown = shouldShow;
-      dock.classList.toggle('visible', shown);
-      dock.setAttribute('aria-hidden', String(!shown));
-    }
+    const p = Math.max(0, Math.min(1, (y - START_Y) / (END_Y - START_Y)));
+    applyProgress(p);
   };
 
   window.addEventListener('scroll', () => {
