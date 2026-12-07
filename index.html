@@ -25,24 +25,26 @@
       </div>
     </div>
 
-    <!-- Top App Bar (Clean PFP with status dot + compact scroll greeting + expanding top search bar) -->
+    <!-- Top App Bar (Fixed full-bleed solid header so scrolled items never peek above) -->
     <header class="top-bar" id="topBar">
-      <button type="button" id="brandBtn" class="circle-icon-btn top-pfp-btn" title="Spoiler Alert Home" aria-label="Home">
-        <span id="topAvatarEmoji" class="avatar-svg-host"></span>
-        <span class="status-dot pfp-status-dot" id="statusDot" aria-label="Sync status"></span>
-      </button>
-      <div class="top-bar-compact-greet" id="topBarCompactGreet" aria-hidden="true">
-        <span>Hello,</span> <strong id="dockGreetingName">Main Fridge!</strong>
-      </div>
-      <div class="top-search-pill" id="topSearchPill">
-        <input id="searchBar" placeholder="Search fridge or recipes..." class="top-search-input" autocomplete="off">
-        <button type="button" id="closeTopSearchBtn" class="top-search-close" title="Close search" aria-label="Close search">✕</button>
-        <button type="button" id="topSearchBtn" class="top-search-trigger" title="Search" aria-label="Search">
-          <svg class="ui-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" />
-            <line x1="16" y1="16" x2="20.5" y2="20.5" />
-          </svg>
+      <div class="top-bar-inner">
+        <button type="button" id="brandBtn" class="circle-icon-btn top-pfp-btn" title="Spoiler Alert Home" aria-label="Home">
+          <span id="topAvatarEmoji" class="avatar-svg-host"></span>
+          <span class="status-dot pfp-status-dot" id="statusDot" aria-label="Sync status"></span>
         </button>
+        <div class="top-bar-compact-greet" id="topBarCompactGreet" aria-hidden="true">
+          <span>Hello,</span> <strong id="dockGreetingName">Main Fridge!</strong>
+        </div>
+        <div class="top-search-pill" id="topSearchPill">
+          <input id="searchBar" placeholder="Search fridge or recipes..." class="top-search-input" autocomplete="off">
+          <button type="button" id="closeTopSearchBtn" class="top-search-close" title="Close search" aria-label="Close search">✕</button>
+          <button type="button" id="topSearchBtn" class="top-search-trigger" title="Search" aria-label="Search">
+            <svg class="ui-svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <line x1="16" y1="16" x2="20.5" y2="20.5" />
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
 
