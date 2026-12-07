@@ -25,12 +25,15 @@
       </div>
     </div>
 
-    <!-- Top App Bar (Clean PFP with status dot + expanding top search bar) -->
+    <!-- Top App Bar (Clean PFP with status dot + compact scroll greeting + expanding top search bar) -->
     <header class="top-bar" id="topBar">
       <button type="button" id="brandBtn" class="circle-icon-btn top-pfp-btn" title="Spoiler Alert Home" aria-label="Home">
         <span id="topAvatarEmoji" class="avatar-svg-host"></span>
         <span class="status-dot pfp-status-dot" id="statusDot" aria-label="Sync status"></span>
       </button>
+      <div class="top-bar-compact-greet" id="topBarCompactGreet" aria-hidden="true">
+        <span>Hello,</span> <strong id="dockGreetingName">Main Fridge!</strong>
+      </div>
       <div class="top-search-pill" id="topSearchPill">
         <input id="searchBar" placeholder="Search fridge or recipes..." class="top-search-input" autocomplete="off">
         <button type="button" id="closeTopSearchBtn" class="top-search-close" title="Close search" aria-label="Close search">✕</button>
@@ -48,8 +51,7 @@
       <div class="compact-dock-inner">
         <div class="compact-dock-card" id="compactDockCard">
           <div class="compact-dock-top">
-            <span class="compact-dock-greet">Hello, <strong id="dockGreetingName">Main Fridge!</strong></span>
-            <span class="compact-dock-stored">Stored <span class="stored-pill" id="dockTotalCount">0</span></span>
+            <span class="compact-dock-stored">Stored Items <span class="stored-pill" id="dockTotalCount">0</span></span>
           </div>
           <div class="summary-progress-track">
             <div class="seg-fresh" id="dockSegFresh" style="width:0%"></div>

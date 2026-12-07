@@ -418,8 +418,9 @@ function showScreen(screenId) {
     const el = $(id);
     if (el) el.classList.toggle('hidden', id !== screenId);
   });
-  if (screenId !== 'homeView' && $('compactFridgeDock')) {
-    $('compactFridgeDock').classList.remove('visible');
+  if (screenId !== 'homeView') {
+    if ($('compactFridgeDock')) $('compactFridgeDock').classList.remove('visible');
+    if ($('topBarCompactGreet')) $('topBarCompactGreet').style.opacity = '0';
   }
 
   const activeIdx = Math.max(0, NAV_SCREENS.indexOf(screenId));
@@ -2793,6 +2794,7 @@ load();
 (() => {
   const dock = $('compactFridgeDock');
   const dockCard = $('compactDockCard');
+  const topGreet = $('topBarCompactGreet');
   const header = $('homeStickyHeader');
   if (!dock || !header) return;
 
@@ -2801,14 +2803,19 @@ load();
   let ticking = false;
 
   const applyProgress = p => {
-    // Smooth cubic ease-out curve
     const ease = 1 - Math.pow(1 - p, 3);
     const isVisible = p > 0.01;
     dock.classList.toggle('visible', isVisible);
     dock.style.opacity = ease.toFixed(3);
-    dock.style.transform = `translate3d(0, ${((1 - ease) * -18).toFixed(2)}px, 0) scale(${(0.96 + ease * 0.04).toFixed(4)})`;
+    dock.style.transform = `translate3d(0, ${((1 - ease) * -14).toFixed(2)}px, 0) scale(${(0.97 + ease * 0.03).toFixed(4)})`;
     dock.style.pointerEvents = p > 0.6 ? 'auto' : 'none';
     dock.setAttribute('aria-hidden', String(p <= 0.6));
+
+    if (topGreet) {
+      topGreet.style.opacity = ease.toFixed(3);
+      topGreet.style.transform = `translate3d(0, ${((1 - ease) * 6).toFixed(2)}px, 0)`;
+      topGreet.setAttribute('aria-hidden', String(p <= 0.6));
+    }
 
     header.style.opacity = (1 - ease * 0.85).toFixed(3);
     header.style.transform = `translate3d(0, ${(-ease * 6).toFixed(2)}px, 0)`;
