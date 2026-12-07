@@ -98,7 +98,7 @@ function getFoodGraphic(name, category) {
   // Salmon / Fish / Seafood
   if (/salmon|fillet|fish|tuna|shrimp|seafood/.test(n) || c.includes('seafood') || c.includes('frozen')) {
     return {
-      bg: '#CBE8FF',
+      bg: '#CAEAFF',
       svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
         <path d="M7 22c0-7 6-12 14-12 5 0 8 2.5 8 6.5 0 4.5-4.5 9.5-12 9.5-2.8 0-4.5-1.2-5-3-1.2 1.2-3 1.4-5-1z" fill="#FA7E5C"/>
         <path d="M9 24.5c2 1.8 4.8 2.8 8.2 2.8 7.2 0 11.8-4.5 11.8-9.2v2.2c0 4.8-4.8 9.2-12 9.2-3.5 0-6.2-1.2-8-3v-2z" fill="#C7D2DB"/>
@@ -109,7 +109,7 @@ function getFoodGraphic(name, category) {
   // Cake / Desserts
   if (/cake|bolu|wortel|dessert|pastry|pie|brownie|cookie/.test(n) || c.includes('dessert') || c.includes('bakery')) {
     return {
-      bg: '#F8BFBE',
+      bg: '#F7B9B5',
       svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
         <polygon points="8,16 28,12 28,27 8,29" fill="#FBBF24"/>
         <polygon points="8,16 28,12 21,9 8,16" fill="#FFFFFF"/>
@@ -122,7 +122,7 @@ function getFoodGraphic(name, category) {
   // Snacks / Chips / Peanuts / Nuts
   if (/chip|peanut|nut|snack|fries|cracker/.test(n) || c.includes('snack')) {
     return {
-      bg: '#F8DFC2',
+      bg: '#F6DCBE',
       svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
         <path d="M12.5 27.5c-3.2 0-5.5-2.3-5.5-5.3 0-2.1 1.2-3.8 2.8-4.8 1.5-.9 2.6-2 3.3-3.6.9-2.2 2.8-4.3 5.7-4.3 3.2 0 5.7 2.4 5.7 5.4 0 2.2-1.2 4-2.8 5-1.5 1-2.5 2.1-3.3 3.7-1 2.2-2.9 3.9-5.9 3.9z" fill="#D99B58"/>
         <path d="M12.5 25.5c-2.1 0-3.6-1.4-3.6-3.4 0-1.4.8-2.5 2-3.2 1.8-1 3.1-2.4 3.9-4.3.6-1.5 1.9-3 3.9-3 2 0 3.6 1.5 3.6 3.5" fill="#E9B87E"/>
@@ -132,7 +132,7 @@ function getFoodGraphic(name, category) {
   // Milk / Dairy
   if (/milk|yogurt|cheese|butter|cream/.test(n) || c.includes('dairy')) {
     return {
-      bg: '#CBE8FF',
+      bg: '#CAEAFF',
       svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
         <rect x="14.5" y="6" width="7" height="3" rx="1.2" fill="#30719B"/>
         <path d="M15 9h6l1.8 5v14a2 2 0 0 1-2 2h-5.6a2 2 0 0 1-2-2V14L15 9z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
@@ -145,7 +145,7 @@ function getFoodGraphic(name, category) {
   // Eggs
   if (/egg/.test(n) || c.includes('egg')) {
     return {
-      bg: '#F8DFC2',
+      bg: '#F6DCBE',
       svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
         <path d="M18 7c5 0 9 7.2 9 13.5 0 5-3.8 8.5-9 8.5s-9-3.5-9-8.5C9 14.2 13 7 18 7z" fill="#F2D7B6"/>
         <ellipse cx="15" cy="14" rx="2" ry="3.5" fill="#FFF7ED" opacity="0.7"/>
@@ -155,7 +155,7 @@ function getFoodGraphic(name, category) {
   // Meat / Steak / Chicken
   if (/meat|beef|steak|chicken|pork|bacon|sausage/.test(n) || c.includes('meat')) {
     return {
-      bg: '#F8BFBE',
+      bg: '#F7B9B5',
       svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
         <path d="M7 20c0-5 4.5-9.5 11.5-9.5 6.5 0 10.5 2.8 10.5 6.5 0 4.5-4.5 9.5-11.5 9.5C11 26.5 7 24 7 20z" fill="#B91C1C"/>
         <path d="M9.5 19.2c0-3.8 3.6-7 9-7 5 0 8 2 8 4.8 0 3.3-3.5 7-8.8 7-5 0-8.2-2-8.2-4.8z" fill="#DC2626" stroke="#FEE2E2" stroke-width="1.6"/>
@@ -166,7 +166,7 @@ function getFoodGraphic(name, category) {
   // Fruit / Strawberry / Apple
   if (/berry|strawberry|apple|fruit|pineapple|banana|orange|grape/.test(n) || c.includes('fruit')) {
     return {
-      bg: '#F8BFBE',
+      bg: '#F7B9B5',
       svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
         <path d="M18 11c5.5 0 9 3.8 8 9.2-.8 4.5-4.4 8.8-8 8.8s-7.2-4.3-8-8.8C9 14.8 12.5 11 18 11z" fill="#E53935"/>
         <path d="M12.5 12c2-2.4 4-3 5.5-3.2 1.5.2 3.5.8 5.5 3.2-2 .6-3.8.2-5.5-1-1.7 1.2-3.5 1.6-5.5 1z" fill="#4CAF50"/>
@@ -177,7 +177,7 @@ function getFoodGraphic(name, category) {
   // Drinks / Beverages
   if (/cola|soda|juice|smoothie|coffee|tea|drink|wine|beer/.test(n) || c.includes('beverage')) {
     return {
-      bg: '#CBE8FF',
+      bg: '#CAEAFF',
       svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
         <line x1="22" y1="7" x2="19.5" y2="14" stroke="#E5190A" stroke-width="2" stroke-linecap="round"/>
         <polygon points="11,13 25,13 23,28 13,28" fill="#5C4033"/>
@@ -189,7 +189,7 @@ function getFoodGraphic(name, category) {
   // Pantry / Rice / Pasta / Leftovers
   if (/rice|pasta|soup|bowl|leftover|tofu|sushi|noodle/.test(n) || c.includes('pantry') || c.includes('leftover')) {
     return {
-      bg: '#CBE8FF',
+      bg: '#CAEAFF',
       svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
         <path d="M8 18h20c0 6-4.2 10-10 10S8 24 8 18z" fill="#30719B"/>
         <ellipse cx="18" cy="17.5" rx="9" ry="4.5" fill="#F8FAFC"/>
@@ -200,7 +200,7 @@ function getFoodGraphic(name, category) {
   }
   // Default: Fresh Produce / Salad / Tomato / Vegetables
   return {
-    bg: '#D2E7D6',
+    bg: '#CFE4D0',
     svg: `<svg class="food-svg-icon" viewBox="0 0 36 36" aria-hidden="true">
       <path d="M18 7c3 0 5 2 6 4.5 2.5.5 4 2.8 3 5.5-.8 2.4-2.5 5-9 5s-8.2-2.6-9-5c-1-2.7.5-5 3-5.5C13 9 15 7 18 7z" fill="#6BBF59"/>
       <circle cx="13.5" cy="22.5" r="5" fill="#E53935"/>
