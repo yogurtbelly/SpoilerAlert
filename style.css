@@ -2179,7 +2179,38 @@ input, select, textarea {
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   transition: all 0.15s ease;
+}
+
+.staple-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.staple-no-wrap {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.staple-no-wrap::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1.8px solid #E3170A;
+  background: linear-gradient(135deg, transparent 44%, #E3170A 44%, #E3170A 56%, transparent 56%);
+  pointer-events: none;
 }
 
 .staple-chip.active {

@@ -1300,29 +1300,75 @@ function getSearchVariantsForQuery(rawQuery) {
   return variants;
 }
 
+const STAPLE_CUSTOM_SVGS = {
+  salt: `<svg class="staple-icon" viewBox="0 0 28 28" aria-hidden="true">
+    <ellipse cx="14" cy="7.5" rx="4.5" ry="2" fill="#94A3B8"/>
+    <path d="M9.5 7.5h9v3c0 1.1-2 1.8-4.5 1.8s-4.5-.7-4.5-1.8v-3z" fill="#CBD5E1"/>
+    <path d="M8.5 11.5h11l1.2 10.5c.2 1.5-2.8 2.8-6.7 2.8s-6.9-1.3-6.7-2.8l1.2-10.5z" fill="#E2E8F0"/>
+    <path d="M9.4 15.5h9.2l.8 6.4c.1 1-2.2 1.9-5.4 1.9s-5.5-.9-5.4-1.9l.8-6.4z" fill="#FFFFFF"/>
+    <circle cx="12.5" cy="7.2" r="0.6" fill="#475569"/><circle cx="14" cy="7.5" r="0.6" fill="#475569"/><circle cx="15.5" cy="7.2" r="0.6" fill="#475569"/>
+  </svg>`,
+  pepper: `<svg class="staple-icon" viewBox="0 0 28 28" aria-hidden="true">
+    <ellipse cx="14" cy="7" rx="4.2" ry="2" fill="#475569"/>
+    <path d="M9.8 7h8.4v2.8c0 1-1.9 1.6-4.2 1.6s-4.2-.6-4.2-1.6V7z" fill="#64748B"/>
+    <path d="M9 11h10l1 10.8c.2 1.5-2.6 2.7-6 2.7s-6.2-1.2-6-2.7L9 11z" fill="#334155"/>
+    <circle cx="12" cy="16" r="1.2" fill="#1E293B"/><circle cx="15.8" cy="17.5" r="1.2" fill="#1E293B"/><circle cx="13.5" cy="20.5" r="1.2" fill="#1E293B"/>
+  </svg>`,
+  water: `<svg class="staple-icon" viewBox="0 0 28 28" aria-hidden="true">
+    <path d="M14 4C14 4 6.5 13 6.5 17.8C6.5 21.8 9.9 24.8 14 24.8C18.1 24.8 21.5 21.8 21.5 17.8C21.5 13 14 4 14 4Z" fill="#7EBCE6"/>
+    <path d="M11 16.5c-.6 1.8.2 3.8 1.8 4.6" stroke="#CAEAFF" stroke-width="2" stroke-linecap="round" fill="none"/>
+  </svg>`,
+  garlic: `<svg class="staple-icon" viewBox="0 0 28 28" aria-hidden="true">
+    <path d="M14 5c1 2.2 1.2 4 2.8 5.2 2.8 2 4.7 4.4 4.7 7.6 0 3.7-3.3 6.2-7.5 6.2s-7.5-2.5-7.5-6.2c0-3.2 1.9-5.6 4.7-7.6C12.8 9 13 7.2 14 5z" fill="#F5E6D3"/>
+    <path d="M14 8c-2 2.5-3.2 5.8-3 10.2.1 2.4 1.3 4.4 3 5.4 1.7-1 2.9-3 3-5.4.2-4.4-1-7.7-3-10.2z" fill="#FFF7ED"/>
+    <path d="M14 7v16" stroke="#DEC5AE" stroke-width="1" stroke-linecap="round"/>
+  </svg>`,
+  butter: `<svg class="staple-icon" viewBox="0 0 28 28" aria-hidden="true">
+    <polygon points="4,17 17,11 24,15 11,21" fill="#FDE68A"/>
+    <polygon points="4,17 11,21 11,24.5 4,20.5" fill="#F59E0B"/>
+    <polygon points="11,21 24,15 24,18.5 11,24.5" fill="#FBBF24"/>
+  </svg>`,
+  sugar: `<svg class="staple-icon" viewBox="0 0 28 28" aria-hidden="true">
+    <polygon points="8,13 14,10 20,13 14,16" fill="#FFFFFF"/>
+    <polygon points="8,13 14,16 14,22 8,19" fill="#E2E8F0"/>
+    <polygon points="14,16 20,13 20,19 14,22" fill="#CBD5E1"/>
+    <polygon points="14,7.5 18.5,5.5 23,7.5 18.5,9.5" fill="#FFFFFF"/>
+    <polygon points="14,7.5 18.5,9.5 18.5,13.5 14,11.5" fill="#E2E8F0"/>
+    <polygon points="18.5,9.5 23,7.5 23,11.5 18.5,13.5" fill="#CBD5E1"/>
+  </svg>`,
+  quick_30: `<svg class="staple-icon" viewBox="0 0 28 28" aria-hidden="true">
+    <rect x="11" y="3.5" width="6" height="2.4" rx="1.2" fill="#36739C"/>
+    <circle cx="14" cy="15.5" r="8.5" fill="#CAEAFF" stroke="#36739C" stroke-width="2"/>
+    <path d="M14 15.5V10.5M14 15.5l3.8 2.2" stroke="#F9A03F" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>`
+};
+
 const PANTRY_STAPLES_LIST = [
-  { id: 'salt', label: '🧂 Salt', match: /\bsalt\b/ },
+  { id: 'salt', label: 'Salt', svg: STAPLE_CUSTOM_SVGS.salt, match: /\bsalt\b/ },
   {
     id: 'pepper',
-    label: '🌶️ Pepper',
+    label: 'Pepper',
+    svg: STAPLE_CUSTOM_SVGS.pepper,
     match: desc => /\bpepper\b/.test(desc) && !/\b(bell|red|green|yellow|orange|chili|chile|jalapeno|poblano|habanero|serrano|banana)\s+pepper/.test(desc)
   },
-  { id: 'water', label: '💧 Water', match: /\b(water|boiling water|warm water|cold water|ice water)\b/ },
-  { id: 'oil', label: '🫒 Cooking Oil', match: /\b(olive oil|vegetable oil|canola oil|cooking oil|sesame oil|sunflower oil|corn oil|oil)\b/ },
-  { id: 'garlic', label: '🧄 Garlic', match: /\bgarlic\b/ },
+  { id: 'water', label: 'Water', svg: STAPLE_CUSTOM_SVGS.water, match: /\b(water|boiling water|warm water|cold water|ice water)\b/ },
+  { id: 'oil', label: 'Cooking Oil', icon: 'icons/oils-sauces.png', match: /\b(olive oil|vegetable oil|canola oil|cooking oil|sesame oil|sunflower oil|corn oil|oil)\b/ },
+  { id: 'garlic', label: 'Garlic', svg: STAPLE_CUSTOM_SVGS.garlic, match: /\bgarlic\b/ },
   {
     id: 'butter',
-    label: '🧈 Butter',
+    label: 'Butter',
+    svg: STAPLE_CUSTOM_SVGS.butter,
     match: desc => /\bbutter\b/.test(desc) && !/\b(peanut|almond|cashew|cocoa|shea)\s+butter/.test(desc)
   },
   {
     id: 'rice',
-    label: '🍚 Rice',
+    label: 'Rice',
+    icon: 'icons/leftovers.png',
     match: desc => /\brice\b/.test(desc) && !/\brice\s+(vinegar|wine|noodles?|paper)\b/.test(desc)
   },
-  { id: 'soy sauce', label: '🥢 Soy Sauce', match: /\bsoy sauce\b/ },
-  { id: 'sugar', label: '🍬 Sugar', match: /\bsugar\b/ },
-  { id: 'flour', label: '🌾 Flour', match: /\bflour\b/ }
+  { id: 'soy sauce', label: 'Soy Sauce', icon: 'icons/condiments-sauces.png', match: /\bsoy sauce\b/ },
+  { id: 'sugar', label: 'Sugar', svg: STAPLE_CUSTOM_SVGS.sugar, match: /\bsugar\b/ },
+  { id: 'flour', label: 'Flour', icon: 'icons/baking.png', match: /\bflour\b/ }
 ];
 
 let activeStaples = ['salt', 'pepper', 'water'];
@@ -1334,21 +1380,32 @@ try {
 const DIET_PREFS_LIST = [
   {
     id: 'no_pork',
-    label: '🚫 No Pork / Halal',
+    label: 'No Pork / Halal',
+    icon: 'icons/meat-poultry.png',
+    banned: true,
     exclude: /\b(pork|bacon|ham|gammon|prosciutto|chorizo|pancetta|lard)\b/
   },
   {
     id: 'vegetarian',
-    label: '🥬 Vegetarian',
+    label: 'Vegetarian',
+    icon: 'icons/produce.png',
     exclude: /\b(meat|beef|steak|mince|pork|bacon|ham|gammon|prosciutto|chorizo|pancetta|lard|chicken|turkey|duck|lamb|mutton|veal|venison|fish|salmon|tuna|cod|haddock|mackerel|trout|sardine|anchovy|prawn|prawns|shrimp|crab|lobster|oyster|mussel|clam|squid|calamari|octopus|sausage|sausages|salami)\b/
   },
   {
     id: 'no_seafood',
-    label: '🦐 Seafood-Free',
+    label: 'Seafood-Free',
+    icon: 'icons/seafood.png',
+    banned: true,
     exclude: /\b(fish|salmon|tuna|cod|haddock|mackerel|trout|sardine|anchovy|prawn|prawns|shrimp|crab|lobster|oyster|mussel|clam|squid|calamari|octopus)\b/
   },
-  { id: 'quick_30', label: '⚡ Under 30m', maxMins: 30 }
+  { id: 'quick_30', label: 'Under 30m', svg: STAPLE_CUSTOM_SVGS.quick_30, maxMins: 30 }
 ];
+
+function renderChipIconMarkup(item) {
+  if (item.svg) return item.svg;
+  const img = `<img class="staple-icon" src="${item.icon}" alt="">`;
+  return item.banned ? `<span class="staple-no-wrap">${img}</span>` : img;
+}
 
 let activeDietPrefs = [];
 try {
@@ -1407,7 +1464,7 @@ function renderPantryStaples() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `staple-chip${isOn ? ' active' : ''}`;
-    btn.textContent = st.label;
+    btn.innerHTML = `${renderChipIconMarkup(st)}<span>${escapeHtml(st.label)}</span>`;
     btn.onclick = () => {
       if (activeStaples.includes(st.id)) {
         activeStaples = activeStaples.filter(id => id !== st.id);
@@ -1431,7 +1488,7 @@ function renderDietPrefs() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `staple-chip${isOn ? ' active' : ''}`;
-    btn.textContent = pref.label;
+    btn.innerHTML = `${renderChipIconMarkup(pref)}<span>${escapeHtml(pref.label)}</span>`;
     btn.onclick = () => {
       if (activeDietPrefs.includes(pref.id)) {
         activeDietPrefs = activeDietPrefs.filter(id => id !== pref.id);
