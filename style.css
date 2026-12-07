@@ -287,19 +287,20 @@ input, select, textarea {
 }
 
 .summary-heading {
-  font-size: 1.05rem;
+  font-size: 1.38rem;
   font-weight: 800;
   color: var(--text-main);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 
 .fridge-summary-card {
-  background: #ffffff;
+  background: var(--surface);
   color: var(--text-main);
   border: 1.5px solid var(--primary-sky);
   border-radius: 22px;
   padding: 16px 18px;
-  box-shadow: 0 4px 16px rgba(119, 185, 234, 0.12);
+  box-shadow: 0 4px 16px rgba(126, 188, 230, 0.12);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -309,7 +310,7 @@ input, select, textarea {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   color: var(--text-main);
   font-weight: 800;
 }
@@ -328,18 +329,18 @@ input, select, textarea {
 }
 
 .summary-progress-track {
-  height: 10px;
-  background: #eef5fb;
+  height: 9px;
+  background: var(--surface);
   border-radius: 999px;
   overflow: hidden;
   display: flex;
   gap: 3px;
 }
 
-.seg-fresh   { background: var(--safe); border-radius: 999px; transition: width 0.35s ease; }
-.seg-warn    { background: var(--warning); border-radius: 999px; transition: width 0.35s ease; }
-.seg-danger  { background: var(--urgent); border-radius: 999px; transition: width 0.35s ease; }
-.seg-expired { background: var(--expired); border-radius: 999px; transition: width 0.35s ease; }
+.seg-fresh   { background: var(--safe); border-radius: 0; transition: width 0.35s ease; }
+.seg-warn    { background: var(--warning); border-radius: 0; transition: width 0.35s ease; }
+.seg-danger  { background: var(--urgent); border-radius: 0; transition: width 0.35s ease; }
+.seg-expired { background: var(--expired); border-radius: 0; transition: width 0.35s ease; }
 
 .summary-breakdown {
   display: flex;
@@ -390,29 +391,26 @@ input, select, textarea {
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 2px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
-.filter-label-pill {
-  background: var(--surface-soft);
-  color: var(--text-main);
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  white-space: nowrap;
+.filter-chips-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .filter-tab {
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--primary);
   background: var(--surface);
-  color: var(--text-main);
-  padding: 6px 14px;
+  color: var(--primary);
+  padding: 6px 16px;
   border-radius: 999px;
   font-family: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.86rem;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
@@ -421,6 +419,97 @@ input, select, textarea {
   color: #ffffff;
   border-color: var(--primary);
 }
+
+.filter-outline-btn {
+  border: 1.5px solid var(--primary);
+  background: var(--surface);
+  color: var(--primary);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.filter-outline-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.filter-funnel-icon {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+.filter-divider {
+  width: 1.5px;
+  height: 28px;
+  background: var(--border);
+  flex-shrink: 0;
+  margin: 0 2px;
+}
+
+.filter-cat-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.filter-cat-pill {
+  border: none;
+  background: var(--primary-sky);
+  color: #ffffff;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.filter-cat-pill.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.status-filter-drawer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.status-filter-pill {
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.status-filter-pill.status-fresh.active   { background: var(--safe); border-color: var(--safe); color: #ffffff; }
+.status-filter-pill.status-alert.active   { background: var(--warning); border-color: var(--warning); color: #ffffff; }
+.status-filter-pill.status-danger.active  { background: var(--urgent); border-color: var(--urgent); color: #ffffff; }
+.status-filter-pill.status-expired.active { background: var(--expired); border-color: var(--expired); color: #ffffff; }
 
 .home-search-wrap {
   display: flex;

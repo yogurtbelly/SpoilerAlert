@@ -37,9 +37,8 @@
         <p class="machine-sub" id="homeMachineLabel">SpoilerAlert IoT • Arduino UNO R4 WiFi</p>
       </section>
 
-      <!-- "How is My Fridge Doing?" Summary Card -->
+      <!-- Stored Items Summary Card -->
       <section class="summary-wrapper">
-        <h2 class="summary-heading">How is My Fridge Doing?</h2>
         <div class="fridge-summary-card">
           <div class="summary-bar-header">
             <span>Stored Items <span class="stored-pill" id="totalCount">0</span></span>
@@ -72,14 +71,25 @@
         </div>
       </section>
 
-      <!-- Filters & Search -->
+      <!-- "How is My Fridge Doing?" & Filters -->
       <section class="filters-section">
-        <div class="filter-chips-scroll">
-          <span class="filter-label-pill">⚙ Filters</span>
-          <button type="button" class="filter-tab active" data-filter="all">All</button>
-          <button type="button" class="filter-tab" data-filter="urgent">Urgent</button>
-          <button type="button" class="filter-tab" data-filter="warn">Soon</button>
-          <button type="button" class="filter-tab" data-filter="safe">Fresh</button>
+        <h2 class="summary-heading">How is My Fridge Doing?</h2>
+        <div class="filter-chips-scroll" id="filterBar">
+          <button type="button" class="filter-tab active" data-filter="all" id="filterAllBtn">All</button>
+          <button type="button" class="filter-outline-btn" id="filterToggleBtn" aria-expanded="false">
+            <svg class="filter-funnel-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
+            </svg>
+            <span>Filters</span>
+          </button>
+          <span class="filter-divider" aria-hidden="true"></span>
+          <div class="filter-cat-chips" id="homeCategoryFilters"></div>
+        </div>
+        <div class="status-filter-drawer hidden" id="statusFilterDrawer">
+          <button type="button" class="status-filter-pill status-fresh" data-status="safe">Fresh</button>
+          <button type="button" class="status-filter-pill status-alert" data-status="warn">Alert</button>
+          <button type="button" class="status-filter-pill status-danger" data-status="danger">Danger</button>
+          <button type="button" class="status-filter-pill status-expired" data-status="expired">Expired</button>
           <button id="clearExpiredBtn" class="btn-sm btn-danger-ghost hidden">Clear Expired</button>
         </div>
       </section>

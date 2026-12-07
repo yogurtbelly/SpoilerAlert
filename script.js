@@ -42,6 +42,7 @@ function saveProfilesState() {
 let items = [];
 let sha = null;
 let currentFilter = 'all';
+let currentCategoryFilter = '';
 let searchQuery = '';
 let selectedPantryQuery = '';
 let selectedPantryQueries = [];
@@ -978,9 +979,10 @@ function render() {
   list.innerHTML = '';
   totalCountBadge.textContent = items.length;
   updateSummaryCard();
+  renderHomeCategoryFilters();
   renderPantryChips();
 
-  const expiredItems = items.filter(i => getDaysRemaining(i.expiry) <= 0);
+  const expiredItems = items.filter(i => getDaysRemaining(i.expiry) < 0);
   if (expiredItems.length > 0) {
     clearExpiredBtn.classList.remove('hidden');
     clearExpiredBtn.textContent = `Clear ${expiredItems.length} Expired`;
@@ -995,8 +997,17 @@ function render() {
     visibleItems = visibleItems.filter(i => i.name.toLowerCase().includes(searchQuery.toLowerCase()));
   }
 
-  if (currentFilter === 'urgent') {
-    visibleItems = visibleItems.filter(i => getDaysRemaining(i.expiry) <= 1);
+  if (currentCategoryFilter) {
+    visibleItems = visibleItems.filter(i => detectCategory(i) === currentCategoryFilter);
+  }
+
+  if (currentFilter === 'expired') {
+    visibleItems = visibleItems.filter(i => getDaysRemaining(i.expiry) < 0);
+  } else if (currentFilter === 'danger' || currentFilter === 'urgent') {
+    visibleItems = visibleItems.filter(i => {
+      const d = getDaysRemaining(i.expiry);
+      return d >= 0 && d <= 1;
+    });
   } else if (currentFilter === 'warn') {
     visibleItems = visibleItems.filter(i => {
       const d = getDaysRemaining(i.expiry);
@@ -2657,11 +2668,67 @@ $('searchBar').addEventListener('input', e => {
 });
 
 // Filter tabs
-document.querySelectorAll('.filter-tab').forEach(tab => {
-  tab.onclick = () => {
-    document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
-    currentFilter = tab.dataset.filter;
+function renderHomeCategoryFilters() {
+  const container = $('homeCategoryFilters');
+  if (!container) return;
+
+  const presentCats = [...new Set(items.map(i => detectCategory(i)))];
+  const fallbackCats = ['Produce', 'Deli & Processed Meats', 'Dairy', 'Eggs', 'Meat & Poultry', 'Seafood', 'Desserts', 'Snacks'];
+  const cats = [...presentCats];
+  fallbackCats.forEach(c => {
+    if (!cats.includes(c)) cats.push(c);
+  });
+
+  container.innerHTML = '';
+  cats.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'filter-cat-pill' + (currentCategoryFilter === cat ? ' active' : '');
+    btn.textContent = cat;
+    btn.onclick = () => {
+      currentCategoryFilter = (currentCategoryFilter === cat) ? '' : cat;
+      updateFilterBarUI();
+      render();
+    };
+    container.appendChild(btn);
+  });
+  updateFilterBarUI();
+}
+
+function updateFilterBarUI() {
+  const allBtn = $('filterAllBtn');
+  const toggleBtn = $('filterToggleBtn');
+  const isAll = (currentFilter === 'all' && !currentCategoryFilter);
+  if (allBtn) allBtn.classList.toggle('active', isAll);
+  if (toggleBtn) toggleBtn.classList.toggle('active', currentFilter !== 'all');
+  document.querySelectorAll('.status-filter-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.status === currentFilter);
+  });
+}
+
+if ($('filterAllBtn')) {
+  $('filterAllBtn').onclick = () => {
+    currentFilter = 'all';
+    currentCategoryFilter = '';
+    updateFilterBarUI();
+    render();
+  };
+}
+
+if ($('filterToggleBtn')) {
+  $('filterToggleBtn').onclick = () => {
+    const drawer = $('statusFilterDrawer');
+    if (!drawer) return;
+    const isHidden = drawer.classList.toggle('hidden');
+    $('filterToggleBtn').setAttribute('aria-expanded', String(!isHidden));
+  };
+}
+
+document.querySelectorAll('.status-filter-pill').forEach(pill => {
+  pill.onclick = () => {
+    const st = pill.dataset.status;
+    currentFilter = (currentFilter === st) ? 'all' : st;
+    updateFilterBarUI();
     render();
   };
 });
