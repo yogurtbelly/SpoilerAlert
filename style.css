@@ -204,18 +204,28 @@ input, select, textarea {
 }
 
 .circle-icon-btn {
-  width: 42px;
-  height: 42px;
+  position: relative;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1.5px solid var(--primary-light);
+  background: var(--surface-soft);
   box-shadow: var(--shadow-sm);
-  font-size: 18px;
+  font-size: 20px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.pfp-status-dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--surface);
 }
 
 .circle-icon-btn:hover {

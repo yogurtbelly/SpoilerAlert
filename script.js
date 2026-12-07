@@ -158,12 +158,17 @@ function getProfileAvatar() {
   return profileAvatars[activeProfileId] || '🥑';
 }
 
+function syncAvatarIcons(avatar = getProfileAvatar()) {
+  if ($('profileAvatarEmoji')) $('profileAvatarEmoji').textContent = avatar;
+  if ($('topAvatarEmoji')) $('topAvatarEmoji').textContent = avatar;
+}
+
 function cycleProfileAvatar() {
   const cur = getProfileAvatar();
   const next = AVATAR_CHOICES[(AVATAR_CHOICES.indexOf(cur) + 1) % AVATAR_CHOICES.length];
   profileAvatars[activeProfileId] = next;
   localStorage.setItem('sa_profile_avatars', JSON.stringify(profileAvatars));
-  if ($('profileAvatarEmoji')) $('profileAvatarEmoji').textContent = next;
+  syncAvatarIcons(next);
 }
 
 function toLocalIsoDate(date) {
@@ -470,17 +475,23 @@ function updateConnectionStatus(isOnline, text = '') {
   const label = $('repoLabel');
   const prof = getActiveProfile();
   if (isOnline) {
-    dot.className = 'status-dot online';
-    label.textContent = `${prof.name} • ${cfg.repo}`;
+    if (dot) {
+      dot.className = 'status-dot pfp-status-dot online';
+      dot.title = `${prof.name} • ${cfg.repo} (Synced)`;
+    }
+    if (label) label.textContent = `${prof.name} • ${cfg.repo}`;
   } else {
-    dot.className = 'status-dot error';
-    label.textContent = text || 'Disconnected';
+    if (dot) {
+      dot.className = 'status-dot pfp-status-dot error';
+      dot.title = text || 'Disconnected';
+    }
+    if (label) label.textContent = text || 'Disconnected';
   }
   if ($('homeGreetingName')) $('homeGreetingName').textContent = `${prof.name}!`;
   if ($('profileDisplayName')) $('profileDisplayName').textContent = `${prof.name}!`;
   if ($('profileRepoInfo')) $('profileRepoInfo').textContent = `${cfg.owner}/${cfg.repo}`;
   if ($('profilePathInfo')) $('profilePathInfo').textContent = `File: ${prof.path}`;
-  if ($('profileAvatarEmoji')) $('profileAvatarEmoji').textContent = getProfileAvatar();
+  syncAvatarIcons(getProfileAvatar());
   updateImpactStatsUI();
 }
 
@@ -2284,7 +2295,7 @@ async function openRecipeDetail(recipeId) {
 $('saveSettings').onclick = saveSettings;
 $('testConnection').onclick = testConnection;
 $('addBtn').onclick = addItem;
-$('syncBtn').onclick = load;
+if ($('syncBtn')) $('syncBtn').onclick = load;
 $('clearExpiredBtn').onclick = clearExpired;
 $('accountSelect').onchange = e => switchAccount(e.target.value);
 $('addAccountBtn').onclick = addAccountProfile;
