@@ -619,19 +619,35 @@ async function testConnection() {
   }
 }
 
-// Load items from GitHub
+// Load items from GitHub (always keeps Fridge as the main menu, supports public read-only without token)
 async function load() {
-  if (!cfg.owner || !cfg.repo || !cfg.token) {
-    showScreen('profileView');
-    $('settingsSection').classList.remove('hidden');
+  if (!cfg.owner || !cfg.repo) {
     updateConnectionStatus(false, 'Setup required');
+    render();
     syncRealStreakFromGitHub();
     return;
   }
 
   updateConnectionStatus(false, 'Syncing...');
   try {
-    const r = await fetch(api(), { headers: headers(), cache: 'no-store' });
+    const reqHeaders = cfg.token
+      ? headers()
+      : { Accept: 'application/vnd.github+json' };
+    let r = await fetch(api(), { headers: reqHeaders, cache: 'no-store' });
+
+    if (!r.ok && !cfg.token) {
+      const rawUrl = `https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/main/${getActiveProfile().path}?t=${Date.now()}`;
+      const rawRes = await fetch(rawUrl, { cache: 'no-store' });
+      if (rawRes.ok) {
+        items = await rawRes.json();
+        sha = null;
+        updateConnectionStatus(true);
+        render();
+        syncRealStreakFromGitHub();
+        return;
+      }
+    }
+
     if (r.status === 404) {
       items = [];
       sha = null;
@@ -2695,6 +2711,7 @@ renderPantryStaples();
 renderDietPrefs();
 renderShoppingList();
 updateImpactStatsUI();
+showScreen('homeView');
 load();
 
 // Pull-to-Refresh (never blocks native Safari/Chrome PTR, also works in iOS standalone PWA)
