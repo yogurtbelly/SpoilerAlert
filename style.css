@@ -676,10 +676,12 @@ input, select, textarea {
   overflow: hidden;
 }
 
-.food-svg-icon {
-  width: 28px;
-  height: 28px;
+.food-svg-icon,
+.food-png-icon {
+  width: 30px;
+  height: 30px;
   display: block;
+  object-fit: contain;
 }
 
 .wire-item-info {
