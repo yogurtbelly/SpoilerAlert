@@ -1,25 +1,5 @@
 [
   {
-    "name": "Garlic",
-    "expiry": "2026-11-27"
-  },
-  {
-    "name": "Onions",
-    "expiry": "2026-11-27"
-  },
-  {
-    "name": "Cheese",
-    "expiry": "2026-12-04"
-  },
-  {
-    "name": "Coca-cola",
-    "expiry": "2026-12-04"
-  },
-  {
-    "name": "eggs",
-    "expiry": "2026-12-04"
-  },
-  {
     "name": "Meat",
     "expiry": "2026-12-08"
   },
