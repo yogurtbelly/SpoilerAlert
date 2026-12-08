@@ -3218,9 +3218,10 @@ async function fetchQuickRecipeForIngredient(ingredientName) {
       if (r.ok) {
         const data = await r.json();
         if (Array.isArray(data?.meals) && data.meals.length > 0) {
-          const mealName = data.meals[0].strMeal;
-          quickRecipeCache.set(cacheKey, mealName);
-          return mealName;
+          const meal = data.meals[0];
+          const recInfo = { id: `mdb_${meal.idMeal}`, name: meal.strMeal };
+          quickRecipeCache.set(cacheKey, recInfo);
+          return recInfo;
         }
       }
     } catch (_) {}
@@ -3231,9 +3232,10 @@ async function fetchQuickRecipeForIngredient(ingredientName) {
     if (r2.ok) {
       const data2 = await r2.json();
       if (Array.isArray(data2?.meals) && data2.meals.length > 0) {
-        const mealName = data2.meals[0].strMeal;
-        quickRecipeCache.set(cacheKey, mealName);
-        return mealName;
+        const meal = data2.meals[0];
+        const recInfo = { id: `mdb_${meal.idMeal}`, name: meal.strMeal };
+        quickRecipeCache.set(cacheKey, recInfo);
+        return recInfo;
       }
     }
   } catch (_) {}
@@ -3257,6 +3259,7 @@ async function showPhoneNotification(title, body, optionsExtra = {}) {
       tab: optionsExtra.tab || 'home',
       filter: optionsExtra.filter || '',
       ingredient: optionsExtra.ingredient || '',
+      recipeId: optionsExtra.recipeId || '',
       recipeName: optionsExtra.recipeName || ''
     }
   };
@@ -3307,8 +3310,12 @@ function renderCriticalInAppBanner(customAlert = null) {
     titleEl.textContent = customAlert.title || 'Fridge update';
     descEl.textContent = customAlert.body || '';
     banner.dataset.ingredient = customAlert.ingredient || '';
+    banner.dataset.recipeId = customAlert.recipeId || '';
     banner.dataset.filter = customAlert.filter || 'danger';
-    if (recipeBtn) recipeBtn.classList.toggle('hidden', !customAlert.ingredient);
+    if (recipeBtn) {
+      recipeBtn.classList.toggle('hidden', !customAlert.ingredient && !customAlert.recipeId);
+      recipeBtn.textContent = customAlert.recipeName ? `Open ${customAlert.recipeName}` : 'Open Recipe';
+    }
     if (filterBtn) filterBtn.textContent = customAlert.filter === 'expired' ? 'View Expired' : 'View Urgent';
     return;
   }
@@ -3355,10 +3362,13 @@ function renderCriticalInAppBanner(customAlert = null) {
     if (filterBtn) filterBtn.textContent = 'View Urgent';
 
     // Enrich asynchronously with a real recipe idea if Recipes category is enabled
+    banner.dataset.recipeId = '';
     if (notifPrefs.recipes) {
-      fetchQuickRecipeForIngredient(leadItem.name).then(recipeName => {
-        if (recipeName && banner.dataset.fp === fp && !banner.classList.contains('hidden')) {
-          descEl.textContent = `${leadItem.name} expires ${timing}${extraNote}. Idea: try ${recipeName}.`;
+      fetchQuickRecipeForIngredient(leadItem.name).then(recInfo => {
+        if (recInfo && recInfo.name && banner.dataset.fp === fp && !banner.classList.contains('hidden')) {
+          descEl.textContent = `${leadItem.name} expires ${timing}${extraNote}. Idea: try ${recInfo.name}.`;
+          banner.dataset.recipeId = recInfo.id || '';
+          if (recipeBtn) recipeBtn.textContent = `Open ${recInfo.name}`;
         }
       });
     }
@@ -3368,11 +3378,12 @@ function renderCriticalInAppBanner(customAlert = null) {
 function handleNotificationNavigation(payload = {}) {
   const tab = payload.tab || '';
   const ingredient = payload.ingredient || '';
+  const recipeId = payload.recipeId || '';
   const filter = payload.filter || '';
 
   clearNativeAppBadge();
 
-  if (tab === 'recipes' || ingredient) {
+  if (tab === 'recipes' || recipeId || ingredient) {
     showScreen('recipesView');
     if (ingredient) {
       selectedPantryQueries = [ingredient];
@@ -3382,6 +3393,9 @@ function handleNotificationNavigation(payload = {}) {
       if (typeof searchRecipes === 'function') {
         searchRecipes([ingredient]);
       }
+    }
+    if (recipeId && typeof openRecipeDetail === 'function') {
+      setTimeout(() => openRecipeDetail(recipeId), 150);
     }
     return;
   }
@@ -3417,10 +3431,12 @@ async function checkAndNotifyExpiringItems(force = false) {
 
   const mealLabel = getMealWindowLabel();
   const target = snap.cookTarget;
-  let recipeName = null;
+  let recInfo = null;
   if (target && notifPrefs.recipes) {
-    recipeName = await fetchQuickRecipeForIngredient(target.name);
+    recInfo = await fetchQuickRecipeForIngredient(target.name);
   }
+  const recipeName = recInfo ? recInfo.name : '';
+  const recipeId = recInfo ? recInfo.id : '';
 
   let title = `${mealLabel}: Check your fridge`;
   let body = '';
@@ -3432,11 +3448,9 @@ async function checkAndNotifyExpiringItems(force = false) {
     const first = snap.danger[0];
     const when = first.days === 0 ? 'today' : 'tomorrow';
     title = `${mealLabel}: Use ${first.name} ${when}`;
-    body = recipeName
-      ? `Expires ${when}. Try ${recipeName} — tap for recipe.`
-      : `Expires ${when}. Tap to see quick recipes and avoid waste.`;
-    tab = 'recipes';
-    ingredient = first.name;
+    body = `Expires ${when}. Tap to view urgent items.`;
+    tab = 'home';
+    filter = 'danger';
   } else if (snap.expired.length > 0 && notifPrefs.urgent) {
     title = `${snap.expired.length} expired item${snap.expired.length === 1 ? '' : 's'} to clear`;
     body = `${snap.expired.slice(0, 2).map(i => i.name).join(', ')} passed its date. Tap to review.`;
@@ -3445,11 +3459,9 @@ async function checkAndNotifyExpiringItems(force = false) {
   } else if (hasDigest) {
     const first = snap.alert[0];
     title = `${mealLabel}: Plan ahead for ${first.name}`;
-    body = recipeName
-      ? `${snap.alert.length} item(s) expiring in 2–3 days. Recipe idea: ${recipeName}.`
-      : `${snap.alert.length} item(s) expiring in 2–3 days. Tap to plan your meal.`;
-    tab = 'recipes';
-    ingredient = first.name;
+    body = `${snap.alert.length} item(s) expiring in 2–3 days. Tap to review.`;
+    tab = 'home';
+    filter = 'warn';
   }
 
   const fp = `${toLocalIsoDate(new Date())}|${mealLabel}|${title}`;
@@ -3457,15 +3469,27 @@ async function checkAndNotifyExpiringItems(force = false) {
   if (!force && lastKey === fp) return;
 
   const sent = await showPhoneNotification(title, body, {
-    tag: 'spoiler-alert-meal',
+    tag: 'spoiler-alert-expiry',
     tab,
     filter,
-    ingredient,
-    recipeName: recipeName || '',
-    url: ingredient ? `./?tab=recipes&ingredient=${encodeURIComponent(ingredient)}` : `./?tab=home&filter=${filter}`
+    url: `./?tab=home&filter=${filter}`
   });
   if (sent) {
     localStorage.setItem('sa_notif_last_key', fp);
+    if (target && recipeName && notifPrefs.recipes) {
+      await showPhoneNotification(
+        `${mealLabel} recipe: ${recipeName}`,
+        `Uses ${target.name} from your fridge — tap to open the recipe.`,
+        {
+          tag: 'spoiler-alert-recipe',
+          tab: 'recipes',
+          ingredient: target.name,
+          recipeId,
+          recipeName,
+          url: `./?tab=recipes&recipeId=${encodeURIComponent(recipeId)}&ingredient=${encodeURIComponent(target.name)}`
+        }
+      );
+    }
   }
 }
 
@@ -3604,41 +3628,63 @@ async function sendTestPhoneNotification() {
   const snap = getUrgentFridgeSnapshot();
   const mealLabel = getMealWindowLabel();
   const target = snap.cookTarget || items[0] || null;
-  let recipeName = null;
+  let recInfo = null;
   if (target && notifPrefs.recipes) {
-    recipeName = await fetchQuickRecipeForIngredient(target.name);
+    recInfo = await fetchQuickRecipeForIngredient(target.name);
   }
 
-  let title = `${mealLabel}: All fridge items are fresh`;
-  let body = 'Nothing urgent right now — we will only ping when food needs attention.';
-  let ingredient = '';
-
+  // Send separate expiry alert + recipe recommendation (just like the meal-time schedule)
+  let sentAny = false;
   if (snap.danger.length > 0) {
     const first = snap.danger[0];
     const when = first.days === 0 ? 'today' : 'tomorrow';
-    title = `${mealLabel}: Use ${first.name} ${when}`;
-    body = recipeName
-      ? `Expires ${when}. Try ${recipeName} — tap for recipe.`
-      : `Expires ${when}. Tap to see recipe ideas.`;
-    ingredient = first.name;
+    sentAny = await showPhoneNotification(
+      `${mealLabel}: Use ${first.name} ${when}`,
+      `${first.name} expires ${when}. Tap to view urgent items.`,
+      {
+        tag: 'spoiler-alert-test-expiry',
+        tab: 'home',
+        filter: 'danger',
+        url: './?tab=home&filter=danger'
+      }
+    );
   } else if (snap.expired.length > 0) {
-    title = `${snap.expired.length} expired item${snap.expired.length === 1 ? '' : 's'} to clear`;
-    body = `${snap.expired.slice(0, 2).map(i => i.name).join(', ')} passed its date. Tap to review.`;
-  } else if (target && recipeName) {
-    title = `${mealLabel} idea: ${recipeName}`;
-    body = `Uses ${target.name} from your fridge — tap to view the recipe.`;
-    ingredient = target.name;
+    sentAny = await showPhoneNotification(
+      `${snap.expired.length} expired item${snap.expired.length === 1 ? '' : 's'} to clear`,
+      `${snap.expired.slice(0, 2).map(i => i.name).join(', ')} passed its date. Tap to review.`,
+      {
+        tag: 'spoiler-alert-test-expiry',
+        tab: 'home',
+        filter: 'expired',
+        url: './?tab=home&filter=expired'
+      }
+    );
   }
 
-  const ok = await showPhoneNotification(title, body, {
-    tag: 'spoiler-alert-test',
-    tab: ingredient ? 'recipes' : 'home',
-    filter: snap.expired.length > 0 ? 'expired' : 'danger',
-    ingredient,
-    recipeName: recipeName || ''
-  });
-  if (ok) {
-    showToast('Test meal alert sent!', 'success');
+  if (target && recInfo && recInfo.name) {
+    const okRecipe = await showPhoneNotification(
+      `${mealLabel} recipe: ${recInfo.name}`,
+      `Uses ${target.name} from your fridge — tap to open the recipe.`,
+      {
+        tag: 'spoiler-alert-test-recipe',
+        tab: 'recipes',
+        ingredient: target.name,
+        recipeId: recInfo.id || '',
+        recipeName: recInfo.name,
+        url: `./?tab=recipes&recipeId=${encodeURIComponent(recInfo.id || '')}&ingredient=${encodeURIComponent(target.name)}`
+      }
+    );
+    sentAny = sentAny || okRecipe;
+  } else if (!sentAny) {
+    sentAny = await showPhoneNotification(
+      `${mealLabel}: All fridge items are fresh`,
+      'Nothing urgent right now — we will only ping when food needs attention.',
+      { tag: 'spoiler-alert-test', tab: 'home', filter: 'all' }
+    );
+  }
+
+  if (sentAny) {
+    showToast('Test meal alerts sent!', 'success');
   } else {
     showToast('Could not show notification — check phone settings', 'error');
   }
@@ -3686,15 +3732,16 @@ function handleLaunchDeepLink() {
     const snooze = params.get('snooze');
     const tab = params.get('tab');
     const ingredient = params.get('ingredient');
+    const recipeId = params.get('recipeId');
     const filter = params.get('filter');
 
     if (snooze) {
       setNotificationSnooze(snooze);
     }
-    if (tab || ingredient || filter) {
-      setTimeout(() => handleNotificationNavigation({ tab, ingredient, filter }), 350);
+    if (tab || ingredient || recipeId || filter) {
+      setTimeout(() => handleNotificationNavigation({ tab, ingredient, recipeId, filter }), 350);
     }
-    if (snooze || tab || ingredient || filter) {
+    if (snooze || tab || ingredient || recipeId || filter) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   } catch (_) {}
@@ -3763,7 +3810,8 @@ function initNotificationsUI() {
   if (recipeBtn) {
     recipeBtn.addEventListener('click', () => {
       const ing = banner?.dataset.ingredient || '';
-      handleNotificationNavigation({ tab: 'recipes', ingredient: ing });
+      const recId = banner?.dataset.recipeId || '';
+      handleNotificationNavigation({ tab: 'recipes', ingredient: ing, recipeId: recId });
     });
   }
   if (filterBtn) {

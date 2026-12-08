@@ -64,6 +64,7 @@ self.addEventListener('notificationclick', event => {
             tab: data.tab || '',
             filter: data.filter || '',
             ingredient: data.ingredient || '',
+            recipeId: data.recipeId || '',
             recipeName: data.recipeName || ''
           }
         });
@@ -87,6 +88,7 @@ self.addEventListener('push', event => {
     tab: 'home',
     filter: 'danger',
     ingredient: '',
+    recipeId: '',
     recipeName: '',
     urgency: 'warning',
     badgeCount: 1
@@ -118,12 +120,16 @@ self.addEventListener('push', event => {
     await syncNativeBadge(Number(payload.badgeCount) || 0);
 
     const actions = [];
-    if (payload.ingredient) {
-      actions.push({ action: 'cook', title: 'See Recipe' });
+    if (payload.recipeId || payload.ingredient) {
+      actions.push({ action: 'cook', title: 'Open Recipe' });
     } else {
       actions.push({ action: 'open', title: 'Open Fridge' });
     }
     actions.push({ action: 'snooze', title: 'Snooze 4h' });
+
+    const recipeUrl = payload.recipeId
+      ? `./?tab=recipes&recipeId=${encodeURIComponent(payload.recipeId)}&ingredient=${encodeURIComponent(payload.ingredient || '')}`
+      : (payload.ingredient ? `./?tab=recipes&ingredient=${encodeURIComponent(payload.ingredient)}` : './');
 
     await self.registration.showNotification(payload.title, {
       body: payload.body,
@@ -135,10 +141,11 @@ self.addEventListener('push', event => {
       actions,
       data: {
         url: payload.url || './',
-        recipeUrl: payload.ingredient ? `./?tab=recipes&ingredient=${encodeURIComponent(payload.ingredient)}` : './',
+        recipeUrl,
         tab: payload.tab || 'home',
         filter: payload.filter || '',
         ingredient: payload.ingredient || '',
+        recipeId: payload.recipeId || '',
         recipeName: payload.recipeName || '',
         urgency: payload.urgency || 'warning'
       }

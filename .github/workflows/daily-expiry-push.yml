@@ -2,16 +2,27 @@ name: Meal-Time Fridge Push
 
 on:
   schedule:
-    # Right before Breakfast (07:00 WIB = 00:00 UTC)
-    - cron: '0 0 * * *'
-    # Right before Lunch (11:30 WIB = 04:30 UTC)
-    - cron: '30 4 * * *'
-    # Right before Dinner (17:30 WIB = 10:30 UTC)
-    - cron: '30 10 * * *'
+    # 1) Expiry / Use Items alerts right before meals (WIB = UTC+7)
+    - cron: '0 0 * * *'     # Breakfast alert  - 07:00 WIB
+    - cron: '30 4 * * *'    # Lunch alert      - 11:30 WIB
+    - cron: '30 10 * * *'   # Dinner alert     - 17:30 WIB
+    # 2) Separate Recipe recommendations 7 minutes later
+    - cron: '7 0 * * *'     # Breakfast recipe - 07:07 WIB
+    - cron: '37 4 * * *'    # Lunch recipe     - 11:37 WIB
+    - cron: '37 10 * * *'   # Dinner recipe    - 17:37 WIB
   workflow_dispatch:
     inputs:
+      push_type:
+        description: 'Which notification to send'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - 'both'
+          - 'expiry'
+          - 'recipe'
       force_notify:
-        description: 'Send a meal-time push even if all items are fresh'
+        description: 'Send even if all items are fresh'
         required: false
         default: 'true'
         type: choice
@@ -29,11 +40,13 @@ jobs:
       - name: Install web-push
         run: npm install --no-save web-push
 
-      - name: Build meal-timed push with recipe recommendation
+      - name: Send separated expiry alert or recipe push
         env:
           VAPID_PUBLIC_KEY: BN8VQfPk51RPgeTv061AVICVkTKNkRB_PoJgRGUk4AYg6obzPMq6WsRa1TqK7EOCZM_u1hKuDqVmjYzqRUqT6Ik
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          GITHUB_SCHEDULE: ${{ github.event.schedule }}
+          PUSH_TYPE: ${{ github.event.inputs.push_type || '' }}
           FORCE_NOTIFY: ${{ github.event.inputs.force_notify || 'false' }}
         run: |
           node - <<'EOF'
@@ -44,6 +57,8 @@ jobs:
           const privKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
           const subRaw = (process.env.PUSH_SUBSCRIPTION || '').trim();
           const force = process.env.FORCE_NOTIFY === 'true';
+          const schedule = (process.env.GITHUB_SCHEDULE || '').trim();
+          const manualType = (process.env.PUSH_TYPE || '').trim();
 
           if (!privKey || !subRaw) {
             console.log('Add VAPID_PRIVATE_KEY and PUSH_SUBSCRIPTION in Repo Settings -> Secrets -> Actions.');
@@ -70,6 +85,10 @@ jobs:
             process.exit(0);
           }
 
+          // Determine mode: 'expiry', 'recipe', or 'both' (manual test)
+          const RECIPE_CRONS = new Set(['7 0 * * *', '37 4 * * *', '37 10 * * *']);
+          let mode = manualType || (RECIPE_CRONS.has(schedule) ? 'recipe' : 'expiry');
+
           // Current time in WIB (UTC+7)
           const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
           const wibHour = nowWib.getUTCHours();
@@ -82,14 +101,14 @@ jobs:
             process.exit(0);
           }
 
-          let mealSlot = 'Dinner prep';
-          let isDinnerDigest = true;
+          let mealSlot = 'Dinner';
+          let isDinnerWindow = true;
           if (wibHour < 10) {
-            mealSlot = 'Breakfast prep';
-            isDinnerDigest = false;
+            mealSlot = 'Breakfast';
+            isDinnerWindow = false;
           } else if (wibHour < 15) {
-            mealSlot = 'Lunch prep';
-            isDinnerDigest = false;
+            mealSlot = 'Lunch';
+            isDinnerWindow = false;
           }
 
           const todayUtcMs = Date.UTC(nowWib.getUTCFullYear(), nowWib.getUTCMonth(), nowWib.getUTCDate());
@@ -113,15 +132,11 @@ jobs:
             else fresh.push(entry);
           }
 
-          // Conservative anti-spam rules:
-          // - Urgent (Expired / Danger <=1d): notify before meals
-          // - Low/medium priority (Alert 2-3d): batch into single Dinner prep digest only
-          // - All fresh: silent unless manually triggered
           const hasUrgent = expired.length > 0 || danger.length > 0;
-          const hasDigest = alert.length > 0 && isDinnerDigest;
+          const hasDigest = alert.length > 0 && isDinnerWindow;
 
           if (!hasUrgent && !hasDigest && !force) {
-            console.log(`Nothing urgent for ${mealSlot}. Skipping push to prevent notification fatigue.`);
+            console.log(`Nothing urgent for ${mealSlot} (${mode}). Skipping push.`);
             process.exit(0);
           }
 
@@ -142,7 +157,8 @@ jobs:
                 if (r.ok) {
                   const data = await r.json();
                   if (Array.isArray(data.meals) && data.meals.length > 0) {
-                    return data.meals[0].strMeal;
+                    const meal = data.meals[0];
+                    return { id: `mdb_${meal.idMeal}`, name: meal.strMeal };
                   }
                 }
               } catch (_) {}
@@ -150,89 +166,98 @@ jobs:
             return null;
           }
 
-          (async () => {
-            // Pick the best cookable item for a recipe suggestion
-            const cookTarget = danger[0] || alert[0] || fresh[0] || null;
-            const recipeName = cookTarget ? await lookupRecipe(cookTarget.name) : null;
+          webpush.setVapidDetails(
+            'https://yogurtbelly.github.io/SpoilerAlert/',
+            pubKey,
+            privKey
+          );
 
-            let title = `${mealSlot}: Fridge looks fresh`;
-            let body = 'All items are fresh right now.';
-            let tab = 'home';
-            let filter = 'all';
-            let ingredient = '';
-            let urgency = 'info';
-            let badgeCount = expired.length + danger.length;
-
-            if (danger.length > 0) {
-              const first = danger[0];
-              const when = first.days === 0 ? 'today' : 'tomorrow';
-              const extra = (danger.length + expired.length) - 1;
-              const extraTxt = extra > 0 ? ` (+${extra} more)` : '';
-              title = `${mealSlot}: Use ${first.name} ${when}`;
-              body = recipeName
-                ? `Expires ${when}${extraTxt}. Try ${recipeName} — tap for recipe.`
-                : `Expires ${when}${extraTxt}. Tap for quick recipes before it spoils.`;
-              tab = 'recipes';
-              filter = 'danger';
-              ingredient = first.name;
-              urgency = 'critical';
-            } else if (expired.length > 0) {
-              const names = expired.slice(0, 2).map(i => i.name).join(', ');
-              title = `${expired.length} expired item${expired.length === 1 ? '' : 's'} to clear`;
-              body = `${names} passed its date. Tap to review and keep your fridge fresh.`;
-              tab = 'home';
-              filter = 'expired';
-              urgency = 'critical';
-            } else if (alert.length > 0) {
-              const first = alert[0];
-              title = `${mealSlot}: Plan ahead for ${first.name}`;
-              body = recipeName
-                ? `${alert.length} item(s) due in 2–3 days. Recipe idea: ${recipeName}.`
-                : `${alert.length} item(s) due in 2–3 days. Tap to plan your meal.`;
-              tab = 'recipes';
-              filter = 'warn';
-              ingredient = first.name;
-              urgency = 'warning';
-              badgeCount = alert.length;
-            } else if (cookTarget && recipeName) {
-              title = `${mealSlot} idea: ${recipeName}`;
-              body = `Uses ${cookTarget.name} from your fridge — tap to view the recipe.`;
-              tab = 'recipes';
-              ingredient = cookTarget.name;
-              urgency = 'info';
-            }
-
-            const url = ingredient
-              ? `./?tab=recipes&ingredient=${encodeURIComponent(ingredient)}`
-              : `./?tab=home&filter=${filter}`;
-
-            webpush.setVapidDetails(
-              'https://yogurtbelly.github.io/SpoilerAlert/',
-              pubKey,
-              privKey
-            );
-
-            // Safe payload: crisp food microcopy only (no tokens, repo paths, or personal info)
-            const payload = JSON.stringify({
-              title,
-              body,
-              tag: `spoiler-alert-${mealSlot.toLowerCase().replace(/\s+/g, '-')}`,
-              url,
-              tab,
-              filter,
-              ingredient,
-              recipeName: recipeName || '',
-              urgency,
-              badgeCount
-            });
-
+          async function sendPayload(payloadObj) {
+            const payload = JSON.stringify(payloadObj);
             await Promise.all(
               subscriptions.map(sub =>
                 webpush.sendNotification(sub, payload).then(() => {
-                  console.log('Meal-time push sent:', title, '|', body);
+                  console.log('Push sent:', payloadObj.title, '|', payloadObj.body);
                 })
               )
             );
+          }
+
+          (async () => {
+            const slotSlug = mealSlot.toLowerCase();
+
+            // 1) EXPIRY / USE ITEMS NOTIFICATION
+            if (mode === 'expiry' || mode === 'both') {
+              let title = `${mealSlot} prep: Fridge looks fresh`;
+              let body = 'All stored items are fresh right now.';
+              let filter = 'all';
+              let urgency = 'info';
+              let badgeCount = expired.length + danger.length;
+
+              if (danger.length > 0) {
+                const first = danger[0];
+                const when = first.days === 0 ? 'today' : 'tomorrow';
+                const extra = (danger.length + expired.length) - 1;
+                const extraTxt = extra > 0 ? ` (+${extra} more urgent)` : '';
+                title = `${mealSlot} prep: Use ${first.name} ${when}`;
+                body = `${first.name} expires ${when}${extraTxt}. Tap to check your urgent items.`;
+                filter = 'danger';
+                urgency = 'critical';
+              } else if (expired.length > 0) {
+                const names = expired.slice(0, 2).map(i => i.name).join(', ');
+                title = `${expired.length} expired item${expired.length === 1 ? '' : 's'} to clear`;
+                body = `${names} passed its date. Tap to review and keep your fridge fresh.`;
+                filter = 'expired';
+                urgency = 'critical';
+              } else if (alert.length > 0) {
+                const first = alert[0];
+                title = `${mealSlot} prep: Plan ahead for ${first.name}`;
+                body = `${alert.length} item(s) expiring in 2–3 days. Tap to review.`;
+                filter = 'warn';
+                urgency = 'warning';
+                badgeCount = alert.length;
+              }
+
+              await sendPayload({
+                title,
+                body,
+                tag: `spoiler-alert-expiry-${slotSlug}`,
+                url: `./?tab=home&filter=${filter}`,
+                tab: 'home',
+                filter,
+                urgency,
+                badgeCount
+              });
+            }
+
+            // 2) SEPARATE RECIPE RECOMMENDATION NOTIFICATION (opens the exact recipe!)
+            if (mode === 'recipe' || mode === 'both') {
+              const cookTarget = danger[0] || alert[0] || (force ? fresh[0] : null);
+              if (!cookTarget) {
+                console.log('No cookable target item for recipe push.');
+                return;
+              }
+
+              const rec = await lookupRecipe(cookTarget.name);
+              if (!rec) {
+                console.log('No recipe match found for', cookTarget.name);
+                return;
+              }
+
+              const url = `./?tab=recipes&recipeId=${encodeURIComponent(rec.id)}&ingredient=${encodeURIComponent(cookTarget.name)}`;
+              await sendPayload({
+                title: `${mealSlot} recipe: ${rec.name}`,
+                body: `Uses ${cookTarget.name} from your fridge — tap to open this recipe.`,
+                tag: `spoiler-alert-recipe-${slotSlug}`,
+                url,
+                tab: 'recipes',
+                ingredient: cookTarget.name,
+                recipeId: rec.id,
+                recipeName: rec.name,
+                urgency: 'info',
+                badgeCount: 0
+              });
+            }
           })().catch(err => {
             console.error('Web Push failed:', err.statusCode || '', err.body || err.message);
             process.exit(1);
