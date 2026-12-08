@@ -9,6 +9,11 @@
     "category": "Meat & Poultry"
   },
   {
+    "name": "Tofu",
+    "expiry": "2026-12-10",
+    "category": "Plant Proteins"
+  },
+  {
     "name": "Frankfurter",
     "expiry": "2026-12-13",
     "qty": 5,
