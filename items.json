@@ -1,5 +1,10 @@
 [
   {
+    "name": "Yogurt",
+    "expiry": "2026-12-05",
+    "category": "Plant Proteins"
+  },
+  {
     "name": "Meat",
     "expiry": "2026-12-08"
   },
