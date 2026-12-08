@@ -4,6 +4,12 @@
     "expiry": "2026-12-08"
   },
   {
+    "name": "Frankfurter",
+    "expiry": "2026-12-13",
+    "qty": 5,
+    "category": "Deli & Processed Meats"
+  },
+  {
     "name": "Rice",
     "expiry": "2026-12-20"
   },
