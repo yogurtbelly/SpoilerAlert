@@ -20,6 +20,11 @@
     "expiry": "2027-02-18"
   },
   {
+    "name": "Fish",
+    "expiry": "2027-03-08",
+    "category": "Frozen Meat & Seafood"
+  },
+  {
     "name": "Sour dough",
     "expiry": "2027-06-06",
     "category": "Baking"
