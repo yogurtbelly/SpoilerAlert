@@ -10,6 +10,12 @@
     "category": "Deli & Processed Meats"
   },
   {
+    "name": "Milk",
+    "expiry": "2026-12-13",
+    "qty": 200,
+    "category": "Dairy"
+  },
+  {
     "name": "Rice",
     "expiry": "2026-12-20"
   },
