@@ -2853,9 +2853,6 @@ function updateFilterBarUI() {
     if (!drawer) return;
     const isHidden = drawer.classList.toggle('hidden');
     if ($('filterToggleBtn')) $('filterToggleBtn').setAttribute('aria-expanded', String(!isHidden));
-    if (!isHidden && window.scrollY > 120) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
   };
 });
 
