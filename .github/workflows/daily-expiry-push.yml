@@ -102,16 +102,20 @@ jobs:
           }
 
           let mealSlot = 'Dinner';
+          let mealIdx = 2;
           let isDinnerWindow = true;
           if (wibHour < 10) {
             mealSlot = 'Breakfast';
+            mealIdx = 0;
             isDinnerWindow = false;
           } else if (wibHour < 15) {
             mealSlot = 'Lunch';
+            mealIdx = 1;
             isDinnerWindow = false;
           }
 
           const todayUtcMs = Date.UTC(nowWib.getUTCFullYear(), nowWib.getUTCMonth(), nowWib.getUTCDate());
+          const dayOfYear = Math.floor(todayUtcMs / 86400000);
 
           const expired = [];
           const danger = [];
@@ -135,8 +139,9 @@ jobs:
           const hasUrgent = expired.length > 0 || danger.length > 0;
           const hasDigest = alert.length > 0 && isDinnerWindow;
 
-          if (!hasUrgent && !hasDigest && !force) {
-            console.log(`Nothing urgent for ${mealSlot} (${mode}). Skipping push.`);
+          // Expiry alerts stay quiet when all items are fresh; recipe ideas still send every meal!
+          if (mode === 'expiry' && !hasUrgent && !hasDigest && !force) {
+            console.log(`All items fresh for ${mealSlot} expiry check. Skipping expiry alert.`);
             process.exit(0);
           }
 
@@ -157,8 +162,8 @@ jobs:
                 if (r.ok) {
                   const data = await r.json();
                   if (Array.isArray(data.meals) && data.meals.length > 0) {
-                    const meal = data.meals[0];
-                    return { id: `mdb_${meal.idMeal}`, name: meal.strMeal };
+                    const pick = data.meals[(dayOfYear + mealIdx) % data.meals.length];
+                    return { id: `mdb_${pick.idMeal}`, name: pick.strMeal };
                   }
                 }
               } catch (_) {}
@@ -230,28 +235,39 @@ jobs:
               });
             }
 
-            // 2) SEPARATE RECIPE RECOMMENDATION NOTIFICATION (opens the exact recipe!)
+            // 2) SEPARATE RECIPE RECOMMENDATION NOTIFICATION (always sends each meal, even when all items are fresh!)
             if (mode === 'recipe' || mode === 'both') {
-              const cookTarget = danger[0] || alert[0] || (force ? fresh[0] : null);
-              if (!cookTarget) {
-                console.log('No cookable target item for recipe push.');
+              const rotatedFresh = fresh.length > 0 ? fresh[(dayOfYear + mealIdx) % fresh.length] : null;
+              const candidates = [danger[0], alert[0], rotatedFresh, ...fresh].filter(Boolean);
+              const seenNames = new Set();
+              let chosenTarget = null;
+              let rec = null;
+
+              for (const cand of candidates) {
+                const key = cand.name.toLowerCase();
+                if (seenNames.has(key)) continue;
+                seenNames.add(key);
+                const found = await lookupRecipe(cand.name);
+                if (found) {
+                  chosenTarget = cand;
+                  rec = found;
+                  break;
+                }
+              }
+
+              if (!chosenTarget || !rec) {
+                console.log('No recipe match found for current fridge items.');
                 return;
               }
 
-              const rec = await lookupRecipe(cookTarget.name);
-              if (!rec) {
-                console.log('No recipe match found for', cookTarget.name);
-                return;
-              }
-
-              const url = `./?tab=recipes&recipeId=${encodeURIComponent(rec.id)}&ingredient=${encodeURIComponent(cookTarget.name)}`;
+              const url = `./?tab=recipes&recipeId=${encodeURIComponent(rec.id)}&ingredient=${encodeURIComponent(chosenTarget.name)}`;
               await sendPayload({
                 title: `${mealSlot} recipe: ${rec.name}`,
-                body: `Uses ${cookTarget.name} from your fridge — tap to open this recipe.`,
+                body: `Uses ${chosenTarget.name} from your fridge — tap to open this recipe.`,
                 tag: `spoiler-alert-recipe-${slotSlug}`,
                 url,
                 tab: 'recipes',
-                ingredient: cookTarget.name,
+                ingredient: chosenTarget.name,
                 recipeId: rec.id,
                 recipeName: rec.name,
                 urgency: 'info',
