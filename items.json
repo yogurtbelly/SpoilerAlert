@@ -20,6 +20,11 @@
     "expiry": "2027-02-18"
   },
   {
+    "name": "Sour dough",
+    "expiry": "2027-06-06",
+    "category": "Baking"
+  },
+  {
     "name": "Sawit",
     "expiry": "2027-08-10",
     "category": "Oils & Sauces"
