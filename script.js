@@ -583,6 +583,7 @@ function switchAccount(profileId) {
   renderAccountSelect();
   render();
   load();
+  syncFridgeMetaToGitHub();
   showToast(`Switched to ${getActiveProfile().name}`, 'info');
 }
 
@@ -756,6 +757,40 @@ async function save(message) {
   const res = await r.json();
   sha = res.content.sha;
   updateArduinoHardwarePreview();
+  syncFridgeMetaToGitHub();
+}
+
+// Sync active profile name & path to fridge_meta.json so Arduino follows Web App profiles
+let lastSyncedMetaKey = '';
+async function syncFridgeMetaToGitHub() {
+  if (!cfg.owner || !cfg.repo || !cfg.token) return;
+  const prof = getActiveProfile();
+  const metaKey = `${prof.name}|${prof.path}`;
+  if (metaKey === lastSyncedMetaKey) return;
+
+  const metaUrl = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/fridge_meta.json`;
+  try {
+    let metaSha = null;
+    const rGet = await fetch(`${metaUrl}?t=${Date.now()}`, { headers: headers(), cache: 'no-store' });
+    if (rGet.ok) {
+      const d = await rGet.json();
+      metaSha = d.sha;
+    }
+    const payload = JSON.stringify({ name: prof.name, path: prof.path }, null, 2) + '\n';
+    const body = {
+      message: `Set active fridge profile: ${prof.name}`,
+      content: btoa(String.fromCharCode(...new TextEncoder().encode(payload)))
+    };
+    if (metaSha) body.sha = metaSha;
+    const rPut = await fetch(metaUrl, {
+      method: 'PUT',
+      headers: { ...headers(), 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (rPut.ok) {
+      lastSyncedMetaKey = metaKey;
+    }
+  } catch (_) {}
 }
 
 // Background auto-sync so items deleted on the Arduino disappear in the Web App automatically
