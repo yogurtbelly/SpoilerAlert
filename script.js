@@ -649,6 +649,7 @@ async function load() {
         updateConnectionStatus(true);
         render();
         syncRealStreakFromGitHub();
+        checkAndNotifyExpiringItems();
         return;
       }
     }
@@ -669,6 +670,7 @@ async function load() {
     render();
     updateArduinoHardwarePreview();
     syncRealStreakFromGitHub();
+    checkAndNotifyExpiringItems();
   } catch (e) {
     updateConnectionStatus(false, 'Sync Error: ' + e.message);
     showToast('Failed to load items: ' + e.message, 'error');
@@ -742,6 +744,7 @@ async function silentSync() {
       updateConnectionStatus(true);
       render();
       updateArduinoHardwarePreview();
+      checkAndNotifyExpiringItems();
       if (items.length < prevCount) {
         showToast('Item removed from Arduino display!', 'info');
       } else {
@@ -3031,3 +3034,302 @@ load();
 // Poll GitHub every 5 seconds & when tab gains focus so Arduino deletions sync live
 setInterval(silentSync, 5000);
 window.addEventListener('focus', silentSync);
+
+// ==========================================
+// Phone Notifications (PWA Service Worker + ntfy.sh)
+// ==========================================
+let swRegistration = null;
+let notifEnabled = localStorage.getItem('sa_notif_enabled') === 'true';
+let notifLevel = localStorage.getItem('sa_notif_level') || 'danger'; // 'danger' (<=1d) | 'alert' (<=3d)
+let ntfyTopic = localStorage.getItem('sa_ntfy_topic') || '';
+
+function isIosDevice() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function isStandalonePwa() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+async function registerSpoilerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return null;
+  try {
+    swRegistration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+    return swRegistration;
+  } catch (err) {
+    console.warn('Service worker registration failed:', err);
+    return null;
+  }
+}
+
+async function showPhoneNotification(title, body, tag = 'spoiler-alert-expiry') {
+  if (!('Notification' in window) || Notification.permission !== 'granted') {
+    return false;
+  }
+  const options = {
+    body,
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    tag,
+    renotify: true,
+    data: { url: './' }
+  };
+  try {
+    const reg = swRegistration || (await navigator.serviceWorker?.getRegistration?.('./'));
+    if (reg && typeof reg.showNotification === 'function') {
+      await reg.showNotification(title, options);
+      return true;
+    }
+  } catch (_) {}
+
+  try {
+    new Notification(title, options);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function buildExpiringSummary(thresholdDays) {
+  const expired = [];
+  const danger = [];
+  const alert = [];
+
+  items.forEach(item => {
+    const d = getDaysRemaining(item.expiry);
+    if (d < 0) expired.push(item.name);
+    else if (d <= 1) danger.push(item.name);
+    else if (d <= 3 && thresholdDays >= 3) alert.push(item.name);
+  });
+
+  const flagged = [...expired, ...danger, ...alert];
+  if (flagged.length === 0) return null;
+
+  const parts = [];
+  if (expired.length) parts.push(`Expired (${expired.length}): ${expired.slice(0, 3).join(', ')}`);
+  if (danger.length)  parts.push(`Danger (${danger.length}): ${danger.slice(0, 3).join(', ')}`);
+  if (alert.length)   parts.push(`Alert (${alert.length}): ${alert.slice(0, 3).join(', ')}`);
+
+  return {
+    count: flagged.length,
+    title: `Spoiler Alert: ${flagged.length} item${flagged.length === 1 ? '' : 's'} need attention`,
+    body: parts.join(' • '),
+    fingerprint: `${toLocalIsoDate(new Date())}|${flagged.slice().sort().join(',')}`
+  };
+}
+
+async function checkAndNotifyExpiringItems(force = false) {
+  if (!notifEnabled && !force) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+  const thresholdDays = notifLevel === 'alert' ? 3 : 1;
+  const summary = buildExpiringSummary(thresholdDays);
+  if (!summary) return;
+
+  const lastKey = localStorage.getItem('sa_notif_last_key') || '';
+  if (!force && lastKey === summary.fingerprint) return;
+
+  const sent = await showPhoneNotification(summary.title, summary.body, 'spoiler-alert-daily');
+  if (sent) {
+    localStorage.setItem('sa_notif_last_key', summary.fingerprint);
+  }
+}
+
+function updateNotificationsUI() {
+  const pill = $('notifStatusPill');
+  const toggleBtn = $('notifToggleBtn');
+  const iosBanner = $('notifIosBanner');
+  const levelChips = document.querySelectorAll('.notif-level-chip');
+  const topicInput = $('ntfyTopicInput');
+
+  if (topicInput && topicInput.value !== ntfyTopic) {
+    topicInput.value = ntfyTopic;
+  }
+
+  levelChips.forEach(chip => {
+    chip.classList.toggle('active', chip.dataset.notifLevel === notifLevel);
+  });
+
+  const needsIosInstall = isIosDevice() && !isStandalonePwa();
+  if (iosBanner) {
+    iosBanner.classList.toggle('hidden', !needsIosInstall);
+  }
+
+  const supported = 'Notification' in window;
+  const perm = supported ? Notification.permission : 'unsupported';
+
+  if (pill) {
+    pill.classList.remove('is-active', 'is-warn', 'is-blocked');
+    if (needsIosInstall) {
+      pill.textContent = 'Add to Home Screen';
+      pill.classList.add('is-warn');
+    } else if (!supported) {
+      pill.textContent = 'Unsupported';
+      pill.classList.add('is-warn');
+    } else if (perm === 'denied') {
+      pill.textContent = 'Blocked';
+      pill.classList.add('is-blocked');
+    } else if (perm === 'granted' && notifEnabled) {
+      pill.textContent = 'Active';
+      pill.classList.add('is-active');
+    } else {
+      pill.textContent = 'Off';
+    }
+  }
+
+  if (toggleBtn) {
+    if (perm === 'granted' && notifEnabled) {
+      toggleBtn.textContent = 'Disable Phone Alerts';
+    } else {
+      toggleBtn.textContent = 'Enable Phone Alerts';
+    }
+  }
+}
+
+async function togglePhoneNotifications() {
+  if (isIosDevice() && !isStandalonePwa()) {
+    showToast('Add Spoiler Alert to your iPhone Home Screen first', 'error');
+    updateNotificationsUI();
+    return;
+  }
+  if (!('Notification' in window)) {
+    showToast('This browser does not support notifications', 'error');
+    return;
+  }
+
+  if (notifEnabled && Notification.permission === 'granted') {
+    notifEnabled = false;
+    localStorage.setItem('sa_notif_enabled', 'false');
+    updateNotificationsUI();
+    showToast('Phone alerts paused', 'info');
+    return;
+  }
+
+  let perm = Notification.permission;
+  if (perm === 'default') {
+    perm = await Notification.requestPermission();
+  }
+
+  if (perm !== 'granted') {
+    notifEnabled = false;
+    localStorage.setItem('sa_notif_enabled', 'false');
+    updateNotificationsUI();
+    showToast('Notifications blocked — allow them in phone Settings', 'error');
+    return;
+  }
+
+  await registerSpoilerServiceWorker();
+  notifEnabled = true;
+  localStorage.setItem('sa_notif_enabled', 'true');
+  updateNotificationsUI();
+  showToast('Phone alerts enabled!', 'success');
+
+  const thresholdDays = notifLevel === 'alert' ? 3 : 1;
+  const summary = buildExpiringSummary(thresholdDays);
+  if (summary) {
+    await showPhoneNotification(summary.title, summary.body, 'spoiler-alert-welcome');
+    localStorage.setItem('sa_notif_last_key', summary.fingerprint);
+  } else {
+    await showPhoneNotification('Spoiler Alert Ready', 'You will be alerted whenever fridge items approach expiry.', 'spoiler-alert-welcome');
+  }
+}
+
+async function sendTestPhoneNotification() {
+  if (isIosDevice() && !isStandalonePwa()) {
+    showToast('Open Spoiler Alert from your iPhone Home Screen first', 'error');
+    return;
+  }
+  if (!('Notification' in window)) {
+    showToast('Notifications are not supported on this browser', 'error');
+    return;
+  }
+  if (Notification.permission !== 'granted') {
+    await togglePhoneNotifications();
+    return;
+  }
+  const thresholdDays = notifLevel === 'alert' ? 3 : 1;
+  const summary = buildExpiringSummary(thresholdDays);
+  const title = summary ? summary.title : 'Spoiler Alert Test';
+  const body = summary ? summary.body : 'All fridge items are fresh right now!';
+  const ok = await showPhoneNotification(title, body, 'spoiler-alert-test');
+  if (ok) {
+    showToast('Test notification sent!', 'success');
+  } else {
+    showToast('Could not show notification — check phone settings', 'error');
+  }
+}
+
+async function sendNtfyTestPush() {
+  const input = $('ntfyTopicInput');
+  const raw = (input ? input.value : ntfyTopic).trim().replace(/^https?:\/\/ntfy\.sh\//i, '').replace(/^\/+/, '');
+  if (!raw || !/^[A-Za-z0-9_-]{3,64}$/.test(raw)) {
+    showToast('Enter a topic name (letters, numbers, - or _)', 'error');
+    if (input) input.focus();
+    return;
+  }
+
+  ntfyTopic = raw;
+  localStorage.setItem('sa_ntfy_topic', ntfyTopic);
+  if (input) input.value = ntfyTopic;
+
+  const thresholdDays = notifLevel === 'alert' ? 3 : 1;
+  const summary = buildExpiringSummary(thresholdDays);
+  const title = summary ? summary.title : 'Spoiler Alert Connected!';
+  const body = summary
+    ? summary.body
+    : 'Your phone is linked to Spoiler Alert daily fridge notifications.';
+
+  try {
+    const res = await fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
+      method: 'POST',
+      headers: {
+        'Title': title,
+        'Priority': summary ? 'high' : 'default',
+        'Tags': summary ? 'warning,fridge' : 'white_check_mark,fridge'
+      },
+      body
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    showToast(`Push sent to ntfy.sh/${ntfyTopic}!`, 'success');
+  } catch (err) {
+    showToast('Failed to send ntfy push: ' + err.message, 'error');
+  }
+}
+
+function initNotificationsUI() {
+  registerSpoilerServiceWorker();
+
+  const toggleBtn = $('notifToggleBtn');
+  if (toggleBtn) toggleBtn.addEventListener('click', togglePhoneNotifications);
+
+  const testBtn = $('notifTestBtn');
+  if (testBtn) testBtn.addEventListener('click', sendTestPhoneNotification);
+
+  const ntfyBtn = $('ntfyTestBtn');
+  if (ntfyBtn) ntfyBtn.addEventListener('click', sendNtfyTestPush);
+
+  const topicInput = $('ntfyTopicInput');
+  if (topicInput) {
+    topicInput.value = ntfyTopic;
+    topicInput.addEventListener('change', () => {
+      ntfyTopic = topicInput.value.trim().replace(/^https?:\/\/ntfy\.sh\//i, '').replace(/^\/+/, '');
+      topicInput.value = ntfyTopic;
+      localStorage.setItem('sa_ntfy_topic', ntfyTopic);
+    });
+  }
+
+  document.querySelectorAll('.notif-level-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      notifLevel = chip.dataset.notifLevel || 'danger';
+      localStorage.setItem('sa_notif_level', notifLevel);
+      localStorage.removeItem('sa_notif_last_key');
+      updateNotificationsUI();
+      if (notifEnabled) checkAndNotifyExpiringItems(true);
+    });
+  });
+
+  updateNotificationsUI();
+}
+
+initNotificationsUI();

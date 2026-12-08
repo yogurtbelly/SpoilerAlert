@@ -447,6 +447,54 @@
         <ul id="shoppingList" class="shopping-list"></ul>
       </section>
 
+      <!-- Phone Notifications (PWA + Background ntfy.sh Push) -->
+      <section class="card profile-feature-card notif-card" id="notificationsCard">
+        <div class="card-header">
+          <span class="card-title title-with-icon">
+            <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span>Phone Notifications</span>
+          </span>
+          <span class="notif-status-pill" id="notifStatusPill">Off</span>
+        </div>
+
+        <p class="notif-desc">Get alerts on your phone when fridge items are about to expire.</p>
+
+        <div id="notifIosBanner" class="notif-ios-banner hidden">
+          On iPhone, tap <strong>Share → Add to Home Screen</strong> and open Spoiler Alert from your Home Screen to enable PWA alerts.
+        </div>
+
+        <div class="notif-actions-row">
+          <button type="button" id="notifToggleBtn" class="btn-primary notif-primary-btn">Enable Phone Alerts</button>
+          <button type="button" id="notifTestBtn" class="btn-outline notif-secondary-btn">Test Alert</button>
+        </div>
+
+        <div class="notif-threshold-row">
+          <span class="notif-sub-label">Notify me for:</span>
+          <div class="notif-level-chips">
+            <button type="button" class="notif-level-chip active" data-notif-level="danger">Expired &amp; Danger (&le;1d)</button>
+            <button type="button" class="notif-level-chip" data-notif-level="alert">Include Alert (&le;3d)</button>
+          </div>
+        </div>
+
+        <div class="notif-divider"></div>
+
+        <div class="notif-ntfy-block">
+          <div class="notif-ntfy-head">
+            <span class="notif-sub-label">Daily Background Push (ntfy.sh)</span>
+            <span class="notif-badge-mini">Works when closed</span>
+          </div>
+          <p class="notif-hint">Runs automatically via GitHub Actions every morning at 8:00 AM WIB.</p>
+          <div class="shopping-row">
+            <input id="ntfyTopicInput" class="pill-search-input" placeholder="Private topic (e.g. spoileralert-myfridge)" maxlength="64" autocomplete="off">
+            <button type="button" id="ntfyTestBtn" class="btn-primary recipe-search-btn">Test Push</button>
+          </div>
+          <p class="notif-steps">1. Install the free <strong>ntfy</strong> app on your phone &amp; subscribe to your topic. 2. Add the same topic as GitHub Secret <code>NTFY_TOPIC</code> in repo Settings → Secrets → Actions.</p>
+        </div>
+      </section>
+
       <!-- Account Switcher -->
       <section class="profile-actions-card">
         <label for="accountSelect" class="sub" style="font-weight:700;">Active Fridge Account</label>

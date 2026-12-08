@@ -1,0 +1,116 @@
+name: Daily Fridge Expiry Push
+
+on:
+  schedule:
+    # 01:00 UTC = 08:00 WIB (Jakarta)
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+    inputs:
+      force_notify:
+        description: 'Send notification even if all items are fresh'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+jobs:
+  check-and-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check items.json and send ntfy.sh push
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          FORCE_NOTIFY: ${{ github.event.inputs.force_notify || 'false' }}
+          APP_URL: https://yogurtbelly.github.io/SpoilerAlert/
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+
+          const topic = (process.env.NTFY_TOPIC || '').trim();
+          if (!topic) {
+            console.log('NTFY_TOPIC secret is not configured yet. Add it in Repo Settings -> Secrets and variables -> Actions.');
+            process.exit(0);
+          }
+
+          if (!fs.existsSync('items.json')) {
+            console.log('items.json not found.');
+            process.exit(0);
+          }
+
+          const items = JSON.parse(fs.readFileSync('items.json', 'utf8'));
+          if (!Array.isArray(items)) {
+            console.log('items.json is not an array.');
+            process.exit(0);
+          }
+
+          // Compute today in WIB (UTC+7)
+          const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+          const todayUtcMs = Date.UTC(nowWib.getUTCFullYear(), nowWib.getUTCMonth(), nowWib.getUTCDate());
+
+          const expired = [];
+          const danger = [];
+          const alert = [];
+
+          for (const item of items) {
+            if (!item || !item.expiry || !item.name) continue;
+            const parts = String(item.expiry).split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) continue;
+            const expUtcMs = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+            const days = Math.round((expUtcMs - todayUtcMs) / 86400000);
+
+            if (days < 0) expired.push(`${item.name} (${Math.abs(days)}d ago)`);
+            else if (days === 0) danger.push(`${item.name} (today)`);
+            else if (days === 1) danger.push(`${item.name} (tomorrow)`);
+            else if (days <= 3) alert.push(`${item.name} (${days}d left)`);
+          }
+
+          const totalFlagged = expired.length + danger.length + alert.length;
+          const force = process.env.FORCE_NOTIFY === 'true';
+
+          if (totalFlagged === 0 && !force) {
+            console.log('All fridge items are fresh. Skipping push.');
+            process.exit(0);
+          }
+
+          let title = 'Spoiler Alert: All Fridge Items Fresh';
+          let body = `All ${items.length} stored item(s) are currently fresh.`;
+          let priority = 'default';
+          let tags = 'white_check_mark,fridge';
+
+          if (totalFlagged > 0) {
+            title = `Spoiler Alert: ${totalFlagged} item${totalFlagged === 1 ? '' : 's'} need attention`;
+            const lines = [];
+            if (expired.length) lines.push(`Expired (${expired.length}): ${expired.join(', ')}`);
+            if (danger.length)  lines.push(`Danger (${danger.length}): ${danger.join(', ')}`);
+            if (alert.length)   lines.push(`Alert (${alert.length}): ${alert.join(', ')}`);
+            body = lines.join('\n');
+            priority = (expired.length > 0 || danger.length > 0) ? 'high' : 'default';
+            tags = (expired.length > 0 || danger.length > 0) ? 'rotating_light,fridge' : 'warning,fridge';
+          }
+
+          fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+            method: 'POST',
+            headers: {
+              'Title': title,
+              'Priority': priority,
+              'Tags': tags,
+              'Click': process.env.APP_URL
+            },
+            body
+          })
+            .then(async res => {
+              if (!res.ok) {
+                throw new Error(`ntfy HTTP ${res.status}: ${await res.text()}`);
+              }
+              console.log('Push notification sent successfully:', title);
+            })
+            .catch(err => {
+              console.error('Failed to send ntfy push:', err);
+              process.exit(1);
+            });
+          EOF
