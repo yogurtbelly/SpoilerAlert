@@ -4,6 +4,11 @@
     "expiry": "2026-12-08"
   },
   {
+    "name": "Chicken",
+    "expiry": "2026-12-09",
+    "category": "Meat & Poultry"
+  },
+  {
     "name": "Frankfurter",
     "expiry": "2026-12-13",
     "qty": 5,
