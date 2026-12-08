@@ -1,13 +1,17 @@
-name: Daily Fridge Expiry Push
+name: Meal-Time Fridge Push
 
 on:
   schedule:
-    # 01:00 UTC = 08:00 WIB (Jakarta)
-    - cron: '0 1 * * *'
+    # Right before Breakfast (07:00 WIB = 00:00 UTC)
+    - cron: '0 0 * * *'
+    # Right before Lunch (11:30 WIB = 04:30 UTC)
+    - cron: '30 4 * * *'
+    # Right before Dinner (17:30 WIB = 10:30 UTC)
+    - cron: '30 10 * * *'
   workflow_dispatch:
     inputs:
       force_notify:
-        description: 'Send notification even if all items are fresh'
+        description: 'Send a meal-time push even if all items are fresh'
         required: false
         default: 'true'
         type: choice
@@ -25,7 +29,7 @@ jobs:
       - name: Install web-push
         run: npm install --no-save web-push
 
-      - name: Check items.json and send native Web Push
+      - name: Build meal-timed push with recipe recommendation
         env:
           VAPID_PUBLIC_KEY: BN8VQfPk51RPgeTv061AVICVkTKNkRB_PoJgRGUk4AYg6obzPMq6WsRa1TqK7EOCZM_u1hKuDqVmjYzqRUqT6Ik
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
@@ -39,9 +43,10 @@ jobs:
           const pubKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
           const privKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
           const subRaw = (process.env.PUSH_SUBSCRIPTION || '').trim();
+          const force = process.env.FORCE_NOTIFY === 'true';
 
           if (!privKey || !subRaw) {
-            console.log('Add VAPID_PRIVATE_KEY and PUSH_SUBSCRIPTION in Repo Settings -> Secrets -> Actions to enable background push.');
+            console.log('Add VAPID_PRIVATE_KEY and PUSH_SUBSCRIPTION in Repo Settings -> Secrets -> Actions.');
             process.exit(0);
           }
 
@@ -60,18 +65,39 @@ jobs:
           }
 
           const items = JSON.parse(fs.readFileSync('items.json', 'utf8'));
-          if (!Array.isArray(items)) {
-            console.log('items.json is not an array.');
+          if (!Array.isArray(items) || items.length === 0) {
+            console.log('No items in fridge.');
             process.exit(0);
           }
 
-          // Compute today in WIB (UTC+7)
+          // Current time in WIB (UTC+7)
           const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+          const wibHour = nowWib.getUTCHours();
+          const wibMin = nowWib.getUTCMinutes();
+          const wibTotalMins = wibHour * 60 + wibMin;
+
+          // Respect quiet hours (22:00 - 06:30 WIB) unless manually forced
+          if (!force && (wibTotalMins >= 22 * 60 || wibTotalMins < 6 * 60 + 30)) {
+            console.log('Quiet hours active in WIB. Skipping push.');
+            process.exit(0);
+          }
+
+          let mealSlot = 'Dinner prep';
+          let isDinnerDigest = true;
+          if (wibHour < 10) {
+            mealSlot = 'Breakfast prep';
+            isDinnerDigest = false;
+          } else if (wibHour < 15) {
+            mealSlot = 'Lunch prep';
+            isDinnerDigest = false;
+          }
+
           const todayUtcMs = Date.UTC(nowWib.getUTCFullYear(), nowWib.getUTCMonth(), nowWib.getUTCDate());
 
           const expired = [];
           const danger = [];
           const alert = [];
+          const fresh = [];
 
           for (const item of items) {
             if (!item || !item.expiry || !item.name) continue;
@@ -79,52 +105,135 @@ jobs:
             if (parts.length !== 3 || parts.some(isNaN)) continue;
             const expUtcMs = Date.UTC(parts[0], parts[1] - 1, parts[2]);
             const days = Math.round((expUtcMs - todayUtcMs) / 86400000);
+            const entry = { name: String(item.name).trim(), days };
 
-            if (days < 0) expired.push(`${item.name} (${Math.abs(days)}d ago)`);
-            else if (days === 0) danger.push(`${item.name} (today)`);
-            else if (days === 1) danger.push(`${item.name} (tomorrow)`);
-            else if (days <= 3) alert.push(`${item.name} (${days}d left)`);
+            if (days < 0) expired.push(entry);
+            else if (days <= 1) danger.push(entry);
+            else if (days <= 3) alert.push(entry);
+            else fresh.push(entry);
           }
 
-          const totalFlagged = expired.length + danger.length + alert.length;
-          const force = process.env.FORCE_NOTIFY === 'true';
+          // Conservative anti-spam rules:
+          // - Urgent (Expired / Danger <=1d): notify before meals
+          // - Low/medium priority (Alert 2-3d): batch into single Dinner prep digest only
+          // - All fresh: silent unless manually triggered
+          const hasUrgent = expired.length > 0 || danger.length > 0;
+          const hasDigest = alert.length > 0 && isDinnerDigest;
 
-          if (totalFlagged === 0 && !force) {
-            console.log('All fridge items are fresh. Skipping push.');
+          if (!hasUrgent && !hasDigest && !force) {
+            console.log(`Nothing urgent for ${mealSlot}. Skipping push to prevent notification fatigue.`);
             process.exit(0);
           }
 
-          let title = 'Spoiler Alert: All Fridge Items Fresh';
-          let body = `All ${items.length} stored item(s) are currently fresh.`;
+          async function lookupRecipe(ingredient) {
+            const clean = String(ingredient || '').trim();
+            if (!clean) return null;
+            const aliasMap = {
+              meat: 'beef',
+              veggies: 'broccoli',
+              produce: 'tomato',
+              dairy: 'milk'
+            };
+            const terms = Array.from(new Set([clean, aliasMap[clean.toLowerCase()] || ''])).filter(Boolean);
 
-          if (totalFlagged > 0) {
-            title = `Spoiler Alert: ${totalFlagged} item${totalFlagged === 1 ? '' : 's'} need attention`;
-            const lines = [];
-            if (expired.length) lines.push(`Expired (${expired.length}): ${expired.join(', ')}`);
-            if (danger.length)  lines.push(`Danger (${danger.length}): ${danger.join(', ')}`);
-            if (alert.length)   lines.push(`Alert (${alert.length}): ${alert.join(', ')}`);
-            body = lines.join(' • ');
+            for (const term of terms) {
+              try {
+                const r = await fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?i=${encodeURIComponent(term)}`);
+                if (r.ok) {
+                  const data = await r.json();
+                  if (Array.isArray(data.meals) && data.meals.length > 0) {
+                    return data.meals[0].strMeal;
+                  }
+                }
+              } catch (_) {}
+            }
+            return null;
           }
 
-          webpush.setVapidDetails(
-            'https://yogurtbelly.github.io/SpoilerAlert/',
-            pubKey,
-            privKey
-          );
+          (async () => {
+            // Pick the best cookable item for a recipe suggestion
+            const cookTarget = danger[0] || alert[0] || fresh[0] || null;
+            const recipeName = cookTarget ? await lookupRecipe(cookTarget.name) : null;
 
-          const payload = JSON.stringify({
-            title,
-            body,
-            tag: 'spoiler-alert-daily-push'
-          });
+            let title = `${mealSlot}: Fridge looks fresh`;
+            let body = 'All items are fresh right now.';
+            let tab = 'home';
+            let filter = 'all';
+            let ingredient = '';
+            let urgency = 'info';
+            let badgeCount = expired.length + danger.length;
 
-          Promise.all(
-            subscriptions.map(sub =>
-              webpush.sendNotification(sub, payload).then(() => {
-                console.log('Native push sent:', title);
-              })
-            )
-          ).catch(err => {
+            if (danger.length > 0) {
+              const first = danger[0];
+              const when = first.days === 0 ? 'today' : 'tomorrow';
+              const extra = (danger.length + expired.length) - 1;
+              const extraTxt = extra > 0 ? ` (+${extra} more)` : '';
+              title = `${mealSlot}: Use ${first.name} ${when}`;
+              body = recipeName
+                ? `Expires ${when}${extraTxt}. Try ${recipeName} — tap for recipe.`
+                : `Expires ${when}${extraTxt}. Tap for quick recipes before it spoils.`;
+              tab = 'recipes';
+              filter = 'danger';
+              ingredient = first.name;
+              urgency = 'critical';
+            } else if (expired.length > 0) {
+              const names = expired.slice(0, 2).map(i => i.name).join(', ');
+              title = `${expired.length} expired item${expired.length === 1 ? '' : 's'} to clear`;
+              body = `${names} passed its date. Tap to review and keep your fridge fresh.`;
+              tab = 'home';
+              filter = 'expired';
+              urgency = 'critical';
+            } else if (alert.length > 0) {
+              const first = alert[0];
+              title = `${mealSlot}: Plan ahead for ${first.name}`;
+              body = recipeName
+                ? `${alert.length} item(s) due in 2–3 days. Recipe idea: ${recipeName}.`
+                : `${alert.length} item(s) due in 2–3 days. Tap to plan your meal.`;
+              tab = 'recipes';
+              filter = 'warn';
+              ingredient = first.name;
+              urgency = 'warning';
+              badgeCount = alert.length;
+            } else if (cookTarget && recipeName) {
+              title = `${mealSlot} idea: ${recipeName}`;
+              body = `Uses ${cookTarget.name} from your fridge — tap to view the recipe.`;
+              tab = 'recipes';
+              ingredient = cookTarget.name;
+              urgency = 'info';
+            }
+
+            const url = ingredient
+              ? `./?tab=recipes&ingredient=${encodeURIComponent(ingredient)}`
+              : `./?tab=home&filter=${filter}`;
+
+            webpush.setVapidDetails(
+              'https://yogurtbelly.github.io/SpoilerAlert/',
+              pubKey,
+              privKey
+            );
+
+            // Safe payload: crisp food microcopy only (no tokens, repo paths, or personal info)
+            const payload = JSON.stringify({
+              title,
+              body,
+              tag: `spoiler-alert-${mealSlot.toLowerCase().replace(/\s+/g, '-')}`,
+              url,
+              tab,
+              filter,
+              ingredient,
+              recipeName: recipeName || '',
+              urgency,
+              badgeCount
+            });
+
+            await Promise.all(
+              subscriptions.map(sub =>
+                webpush.sendNotification(sub, payload).then(() => {
+                  console.log('Meal-time push sent:', title, '|', body);
+                })
+              )
+            );
+          })().catch(err => {
             console.error('Web Push failed:', err.statusCode || '', err.body || err.message);
             process.exit(1);
           });

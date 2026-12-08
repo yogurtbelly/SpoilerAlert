@@ -126,6 +126,26 @@
       <!-- Constant-height spacer so collapsing fixed header NEVER changes page scroll height -->
       <div id="homeHeaderSpacer" class="home-header-spacer" aria-hidden="true"></div>
 
+      <!-- Persistent Critical In-App Alert Banner (never auto-dismisses) -->
+      <section id="criticalAlertBanner" class="critical-banner hidden" role="alert" aria-live="assertive">
+        <div class="critical-banner-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3L2.8 19a1.5 1.5 0 0 0 1.3 2.25h15.8A1.5 1.5 0 0 0 21.2 19L12 3z" />
+            <line x1="12" y1="9.5" x2="12" y2="14" />
+            <circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div class="critical-banner-body">
+          <strong id="criticalBannerTitle" class="critical-banner-title">Use soon</strong>
+          <p id="criticalBannerDesc" class="critical-banner-desc"></p>
+          <div class="critical-banner-actions">
+            <button type="button" id="criticalBannerRecipeBtn" class="critical-action-primary">See Recipe</button>
+            <button type="button" id="criticalBannerFilterBtn" class="critical-action-ghost">View Items</button>
+          </div>
+        </div>
+        <button type="button" id="criticalBannerCloseBtn" class="critical-banner-close" aria-label="Dismiss alert">&times;</button>
+      </section>
+
       <!-- All Items List -->
       <section class="items-section">
         <div class="section-row-head">
@@ -460,7 +480,7 @@
           <span class="notif-status-pill" id="notifStatusPill">Off</span>
         </div>
 
-        <p class="notif-desc">Get native alerts on your phone directly from Spoiler Alert — no extra app needed.</p>
+        <p class="notif-desc">Meal-timed phone alerts right before Breakfast (07:00), Lunch (11:30), and Dinner (17:30) — with recipe ideas for expiring food.</p>
 
         <div id="notifIosBanner" class="notif-ios-banner hidden">
           On iPhone, tap <strong>Share → Add to Home Screen</strong> and open Spoiler Alert from your Home Screen to enable phone notifications.
@@ -471,11 +491,27 @@
           <button type="button" id="notifTestBtn" class="btn-outline notif-secondary-btn">Test Alert</button>
         </div>
 
+        <!-- Granular Category Controls -->
         <div class="notif-threshold-row">
-          <span class="notif-sub-label">Notify me for:</span>
+          <span class="notif-sub-label">Categories &amp; Channels</span>
+          <div class="notif-category-grid">
+            <button type="button" class="notif-cat-toggle active" data-notif-cat="urgent" aria-pressed="true">Urgent Expiry (&le;1d)</button>
+            <button type="button" class="notif-cat-toggle active" data-notif-cat="recipes" aria-pressed="true">Meal Recipe Ideas</button>
+            <button type="button" class="notif-cat-toggle active" data-notif-cat="digest" aria-pressed="true">Dinner Digest (2–3d)</button>
+            <button type="button" class="notif-cat-toggle active" data-notif-cat="quietHours" aria-pressed="true">Quiet Hours (22:00–06:30)</button>
+          </div>
+        </div>
+
+        <!-- Mute / Snooze Controls -->
+        <div class="notif-threshold-row">
+          <div class="notif-push-head">
+            <span class="notif-sub-label">Pause or Snooze</span>
+            <span class="notif-hint" id="notifSnoozeLabel">Active now</span>
+          </div>
           <div class="notif-level-chips">
-            <button type="button" class="notif-level-chip active" data-notif-level="danger">Expired &amp; Danger (&le;1d)</button>
-            <button type="button" class="notif-level-chip" data-notif-level="alert">Include Alert (&le;3d)</button>
+            <button type="button" class="notif-snooze-chip active" data-snooze="0">Active</button>
+            <button type="button" class="notif-snooze-chip" data-snooze="4">Snooze 4h</button>
+            <button type="button" class="notif-snooze-chip" data-snooze="tomorrow">Mute until tomorrow</button>
           </div>
         </div>
 
@@ -483,12 +519,11 @@
 
         <div class="notif-push-block">
           <div class="notif-push-head">
-            <span class="notif-sub-label">Daily Background Push (8:00 AM)</span>
+            <span class="notif-sub-label">Meal-Time Background Push</span>
             <span class="notif-badge-mini" id="pushSubStatusBadge">Not linked</span>
           </div>
-          <p class="notif-hint">Sends native notifications to your locked phone even when Spoiler Alert is closed.</p>
+          <p class="notif-hint">Runs automatically before Breakfast, Lunch &amp; Dinner (WIB) — silent when all items are fresh.</p>
           <button type="button" id="copyPushSubBtn" class="btn-outline notif-copy-btn">Copy Device Push Key</button>
-          <p class="notif-steps">One-time setup: tap <strong>Enable Phone Alerts</strong>, then tap <strong>Copy Device Push Key</strong> and paste it into GitHub Secret <code>PUSH_SUBSCRIPTION</code>.</p>
         </div>
       </section>
 

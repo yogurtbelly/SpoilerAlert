@@ -2681,18 +2681,157 @@ html.lg-svg-backdrop .nav-add-fab {
 }
 
 .toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   background: #1e293b;
   color: #ffffff;
-  padding: 10px 14px;
+  padding: 11px 14px;
   border-radius: var(--radius-md);
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   font-weight: 600;
+  line-height: 1.35;
   box-shadow: var(--shadow-lg);
   pointer-events: auto;
+  border-left: 4px solid #7EBCE6;
 }
 
-.toast.toast-error   { background: #b91c1c; }
-.toast.toast-success { background: #047857; }
+.toast-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toast-text {
+  flex: 1;
+}
+
+.toast-close {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.85;
+  padding: 0 2px;
+}
+
+.toast.toast-info     { background: #1e3a52; border-left-color: #7EBCE6; }
+.toast.toast-success  { background: #1f5c2e; border-left-color: #86efac; }
+.toast.toast-warning  { background: #8a4b08; border-left-color: #F9A03F; }
+.toast.toast-error    { background: #991b1b; border-left-color: #fca5a5; }
+.toast.toast-critical { background: #7f1d1d; border-left-color: #E3170A; }
+
+/* Persistent Critical In-App Alert Banner (never auto-dismisses) */
+.critical-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 12px 13px;
+  border-radius: 18px;
+  background: #FEF2F2;
+  border: 1.5px solid #F7B9B5;
+  color: #7F1D1D;
+  box-shadow: 0 4px 14px rgba(227, 23, 10, 0.08);
+}
+
+.critical-banner.is-warning {
+  background: #FFF8EE;
+  border-color: #F6DCBE;
+  color: #7C4106;
+  box-shadow: 0 4px 14px rgba(249, 160, 63, 0.1);
+}
+
+.critical-banner-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #E3170A;
+}
+
+.critical-banner.is-warning .critical-banner-icon {
+  color: #D97706;
+}
+
+.critical-banner-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.critical-banner-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.critical-banner-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.critical-banner-desc {
+  font-size: 0.78rem;
+  line-height: 1.38;
+  opacity: 0.92;
+}
+
+.critical-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.critical-action-primary {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: none;
+  background: var(--primary);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.critical-action-ghost {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.25px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.critical-banner-close {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  opacity: 0.75;
+}
 
 /* Phone Notifications Card */
 .notif-card {
@@ -2790,10 +2929,32 @@ html.lg-svg-backdrop .nav-add-fab {
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.notif-level-chip.active {
+.notif-level-chip.active,
+.notif-cat-toggle.active,
+.notif-snooze-chip.active {
   background: var(--primary);
   border-color: var(--primary);
   color: #ffffff;
+}
+
+.notif-category-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.notif-cat-toggle,
+.notif-snooze-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1.25px solid var(--primary-sky);
+  background: #FFFFFB;
+  color: var(--primary);
+  font-size: 0.73rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .notif-divider {

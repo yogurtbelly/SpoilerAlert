@@ -481,19 +481,48 @@ const headers = () => ({
   Accept: 'application/vnd.github+json'
 });
 
-// Toast notification helper
-function showToast(text, type = 'info') {
+// Toast notification helper (visual hierarchy + 5s auto-dismiss; critical alerts never auto-dismiss)
+const TOAST_ICONS = {
+  info: '<svg class="toast-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="10" x2="12" y2="16"/><circle cx="12" cy="7.2" r="0.8" fill="currentColor" stroke="none"/></svg>',
+  success: '<svg class="toast-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 15.8 9.5"/></svg>',
+  warning: '<svg class="toast-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2.8 19a1.5 1.5 0 0 0 1.3 2.25h15.8A1.5 1.5 0 0 0 21.2 19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor" stroke="none"/></svg>',
+  error: '<svg class="toast-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>',
+  critical: '<svg class="toast-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2.8 19a1.5 1.5 0 0 0 1.3 2.25h15.8A1.5 1.5 0 0 0 21.2 19L12 3z"/><line x1="12" y1="9.5" x2="12" y2="14"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor" stroke="none"/></svg>'
+};
+
+function showToast(text, type = 'info', durationMs = null) {
   const container = $('toastContainer');
+  if (!container) return;
+  const normalizedType = TOAST_ICONS[type] ? type : 'info';
   const toast = document.createElement('div');
-  toast.className = `toast toast-${type}`;
-  toast.textContent = text;
-  container.appendChild(toast);
-  setTimeout(() => {
+  toast.className = `toast toast-${normalizedType}`;
+  toast.setAttribute('role', normalizedType === 'critical' || normalizedType === 'error' ? 'alert' : 'status');
+  toast.innerHTML = `${TOAST_ICONS[normalizedType]}<span class="toast-text">${escapeHtml(String(text || ''))}</span>`;
+
+  const dismiss = () => {
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(8px)';
-    toast.style.transition = 'all 0.3s ease';
-    setTimeout(() => toast.remove(), 300);
-  }, 3200);
+    toast.style.transition = 'all 0.25s ease';
+    setTimeout(() => toast.remove(), 260);
+  };
+
+  if (normalizedType === 'critical' || normalizedType === 'error') {
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'toast-close';
+    closeBtn.setAttribute('aria-label', 'Dismiss');
+    closeBtn.textContent = '×';
+    closeBtn.onclick = dismiss;
+    toast.appendChild(closeBtn);
+  }
+
+  container.appendChild(toast);
+
+  // Never auto-dismiss critical alerts; keep standard toasts in the 4-8s range
+  if (normalizedType !== 'critical') {
+    const ms = durationMs != null ? durationMs : (normalizedType === 'error' ? 6500 : 5000);
+    setTimeout(dismiss, ms);
+  }
 }
 
 // Update connection status & active profile labels
@@ -3036,14 +3065,91 @@ setInterval(silentSync, 5000);
 window.addEventListener('focus', silentSync);
 
 // ==========================================
-// Phone Notifications (Native PWA Web Push + Service Worker)
+// Phone Notifications (Meal-Timed Rules, Native Web Push, Badges & Granular Controls)
 // ==========================================
 const VAPID_PUBLIC_KEY = 'BN8VQfPk51RPgeTv061AVICVkTKNkRB_PoJgRGUk4AYg6obzPMq6WsRa1TqK7EOCZM_u1hKuDqVmjYzqRUqT6Ik';
 
 let swRegistration = null;
 let currentPushSubscription = null;
 let notifEnabled = localStorage.getItem('sa_notif_enabled') === 'true';
-let notifLevel = localStorage.getItem('sa_notif_level') || 'danger'; // 'danger' (<=1d) | 'alert' (<=3d)
+
+const DEFAULT_NOTIF_PREFS = {
+  urgent: true,
+  recipes: true,
+  digest: true,
+  quietHours: true
+};
+
+let notifPrefs = { ...DEFAULT_NOTIF_PREFS };
+try {
+  const savedPrefs = JSON.parse(localStorage.getItem('sa_notif_prefs') || 'null');
+  if (savedPrefs && typeof savedPrefs === 'object') {
+    notifPrefs = { ...DEFAULT_NOTIF_PREFS, ...savedPrefs };
+  }
+} catch (_) {}
+
+let notifSnoozeUntil = parseInt(localStorage.getItem('sa_notif_snooze_until') || '0', 10) || 0;
+let dismissedBannerFingerprint = sessionStorage.getItem('sa_dismissed_banner_fp') || '';
+const quickRecipeCache = new Map();
+
+function saveNotifPrefs() {
+  localStorage.setItem('sa_notif_prefs', JSON.stringify(notifPrefs));
+}
+
+function isNotificationsSnoozed() {
+  if (!notifSnoozeUntil) return false;
+  if (Date.now() >= notifSnoozeUntil) {
+    notifSnoozeUntil = 0;
+    localStorage.removeItem('sa_notif_snooze_until');
+    return false;
+  }
+  return true;
+}
+
+function setNotificationSnooze(mode) {
+  if (mode === '0' || mode === 0) {
+    notifSnoozeUntil = 0;
+    localStorage.removeItem('sa_notif_snooze_until');
+    showToast('Notifications resumed', 'info');
+  } else if (mode === 'tomorrow') {
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    next.setHours(6, 30, 0, 0);
+    notifSnoozeUntil = next.getTime();
+    localStorage.setItem('sa_notif_snooze_until', String(notifSnoozeUntil));
+    showToast('Alerts muted until tomorrow at 6:30 AM', 'info');
+  } else {
+    const hours = Math.max(1, parseInt(mode, 10) || 4);
+    notifSnoozeUntil = Date.now() + hours * 3600 * 1000;
+    localStorage.setItem('sa_notif_snooze_until', String(notifSnoozeUntil));
+    showToast(`Alerts snoozed for ${hours} hours`, 'info');
+  }
+  updateNotificationsUI();
+}
+
+function isInQuietHours(now = new Date()) {
+  if (!notifPrefs.quietHours) return false;
+  const mins = now.getHours() * 60 + now.getMinutes();
+  return mins >= 22 * 60 || mins < 6 * 60 + 30;
+}
+
+function getMealWindowLabel(now = new Date()) {
+  const h = now.getHours();
+  if (h < 10) return 'Breakfast prep';
+  if (h < 15) return 'Lunch prep';
+  return 'Dinner prep';
+}
+
+function clearNativeAppBadge() {
+  try {
+    if ('clearAppBadge' in navigator && typeof navigator.clearAppBadge === 'function') {
+      navigator.clearAppBadge().catch(() => {});
+    }
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_BADGE' });
+    }
+  } catch (_) {}
+}
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -3097,7 +3203,46 @@ async function ensurePushSubscription() {
   }
 }
 
-async function showPhoneNotification(title, body, tag = 'spoiler-alert-expiry') {
+async function fetchQuickRecipeForIngredient(ingredientName) {
+  const clean = String(ingredientName || '').trim();
+  if (!clean) return null;
+  const cacheKey = clean.toLowerCase();
+  if (quickRecipeCache.has(cacheKey)) return quickRecipeCache.get(cacheKey);
+
+  const normalized = (typeof normalizeIngredientKey === 'function' ? normalizeIngredientKey(clean) : cacheKey) || cacheKey;
+  const searchTerms = Array.from(new Set([clean, normalized])).filter(Boolean);
+
+  for (const term of searchTerms) {
+    try {
+      const r = await fetch(`${MEALDB_API}/filter.php?i=${encodeURIComponent(term)}`);
+      if (r.ok) {
+        const data = await r.json();
+        if (Array.isArray(data?.meals) && data.meals.length > 0) {
+          const mealName = data.meals[0].strMeal;
+          quickRecipeCache.set(cacheKey, mealName);
+          return mealName;
+        }
+      }
+    } catch (_) {}
+  }
+
+  try {
+    const r2 = await fetch(`${MEALDB_API}/search.php?s=${encodeURIComponent(searchTerms[0])}`);
+    if (r2.ok) {
+      const data2 = await r2.json();
+      if (Array.isArray(data2?.meals) && data2.meals.length > 0) {
+        const mealName = data2.meals[0].strMeal;
+        quickRecipeCache.set(cacheKey, mealName);
+        return mealName;
+      }
+    }
+  } catch (_) {}
+
+  quickRecipeCache.set(cacheKey, null);
+  return null;
+}
+
+async function showPhoneNotification(title, body, optionsExtra = {}) {
   if (!('Notification' in window) || Notification.permission !== 'granted') {
     return false;
   }
@@ -3105,9 +3250,15 @@ async function showPhoneNotification(title, body, tag = 'spoiler-alert-expiry') 
     body,
     icon: './icons/icon-192.png',
     badge: './icons/icon-192.png',
-    tag,
+    tag: optionsExtra.tag || 'spoiler-alert-meal',
     renotify: true,
-    data: { url: './' }
+    data: {
+      url: optionsExtra.url || './',
+      tab: optionsExtra.tab || 'home',
+      filter: optionsExtra.filter || '',
+      ingredient: optionsExtra.ingredient || '',
+      recipeName: optionsExtra.recipeName || ''
+    }
   };
   try {
     const reg = swRegistration || (await navigator.serviceWorker?.getRegistration?.('./'));
@@ -3125,48 +3276,196 @@ async function showPhoneNotification(title, body, tag = 'spoiler-alert-expiry') 
   }
 }
 
-function buildExpiringSummary(thresholdDays) {
+function getUrgentFridgeSnapshot() {
   const expired = [];
   const danger = [];
   const alert = [];
 
   items.forEach(item => {
     const d = getDaysRemaining(item.expiry);
-    if (d < 0) expired.push(item.name);
-    else if (d <= 1) danger.push(item.name);
-    else if (d <= 3 && thresholdDays >= 3) alert.push(item.name);
+    if (d < 0) expired.push({ ...item, days: d });
+    else if (d <= 1) danger.push({ ...item, days: d });
+    else if (d <= 3) alert.push({ ...item, days: d });
   });
 
-  const flagged = [...expired, ...danger, ...alert];
-  if (flagged.length === 0) return null;
+  // Prioritize Danger (still cookable!) for recipe recommendations, then Alert, then Expired
+  const cookTarget = danger[0] || alert[0] || null;
+  return { expired, danger, alert, cookTarget };
+}
 
-  const parts = [];
-  if (expired.length) parts.push(`Expired (${expired.length}): ${expired.slice(0, 3).join(', ')}`);
-  if (danger.length)  parts.push(`Danger (${danger.length}): ${danger.slice(0, 3).join(', ')}`);
-  if (alert.length)   parts.push(`Alert (${alert.length}): ${alert.slice(0, 3).join(', ')}`);
+function renderCriticalInAppBanner(customAlert = null) {
+  const banner = $('criticalAlertBanner');
+  const titleEl = $('criticalBannerTitle');
+  const descEl = $('criticalBannerDesc');
+  const recipeBtn = $('criticalBannerRecipeBtn');
+  const filterBtn = $('criticalBannerFilterBtn');
+  if (!banner || !titleEl || !descEl) return;
 
-  return {
-    count: flagged.length,
-    title: `Spoiler Alert: ${flagged.length} item${flagged.length === 1 ? '' : 's'} need attention`,
-    body: parts.join(' • '),
-    fingerprint: `${toLocalIsoDate(new Date())}|${flagged.slice().sort().join(',')}`
-  };
+  if (customAlert) {
+    banner.classList.remove('hidden', 'is-warning');
+    if (customAlert.urgency === 'warning') banner.classList.add('is-warning');
+    titleEl.textContent = customAlert.title || 'Fridge update';
+    descEl.textContent = customAlert.body || '';
+    banner.dataset.ingredient = customAlert.ingredient || '';
+    banner.dataset.filter = customAlert.filter || 'danger';
+    if (recipeBtn) recipeBtn.classList.toggle('hidden', !customAlert.ingredient);
+    if (filterBtn) filterBtn.textContent = customAlert.filter === 'expired' ? 'View Expired' : 'View Urgent';
+    return;
+  }
+
+  const snap = getUrgentFridgeSnapshot();
+  const urgentCount = snap.expired.length + snap.danger.length;
+  if (urgentCount === 0 || !notifPrefs.urgent) {
+    banner.classList.add('hidden');
+    return;
+  }
+
+  const fp = `${toLocalIsoDate(new Date())}|${snap.expired.map(i => i.name).join(',')}|${snap.danger.map(i => i.name).join(',')}`;
+  if (dismissedBannerFingerprint === fp) {
+    banner.classList.add('hidden');
+    return;
+  }
+
+  banner.dataset.fp = fp;
+  banner.classList.remove('hidden', 'is-warning');
+
+  const leadItem = snap.danger[0] || snap.expired[0];
+  const isExpiredOnly = snap.danger.length === 0 && snap.expired.length > 0;
+  const mealLabel = getMealWindowLabel();
+
+  if (isExpiredOnly) {
+    titleEl.textContent = `${snap.expired.length} expired item${snap.expired.length === 1 ? '' : 's'} to clear`;
+    descEl.textContent = `${snap.expired.slice(0, 2).map(i => i.name).join(', ')} passed its date. Remove to keep your fridge fresh.`;
+    banner.dataset.ingredient = '';
+    banner.dataset.filter = 'expired';
+    if (recipeBtn) recipeBtn.classList.add('hidden');
+    if (filterBtn) filterBtn.textContent = 'Review Expired';
+  } else {
+    const timing = leadItem.days === 0 ? 'today' : 'tomorrow';
+    titleEl.textContent = `${mealLabel}: Use ${leadItem.name} ${timing}`;
+    const extraCount = urgentCount - 1;
+    const extraNote = extraCount > 0 ? ` (+${extraCount} more urgent)` : '';
+    descEl.textContent = `${leadItem.name} expires ${timing}${extraNote}. Cook it now to avoid waste.`;
+    banner.dataset.ingredient = leadItem.name;
+    banner.dataset.filter = 'danger';
+    if (recipeBtn) {
+      recipeBtn.classList.remove('hidden');
+      recipeBtn.textContent = `Cook with ${leadItem.name}`;
+    }
+    if (filterBtn) filterBtn.textContent = 'View Urgent';
+
+    // Enrich asynchronously with a real recipe idea if Recipes category is enabled
+    if (notifPrefs.recipes) {
+      fetchQuickRecipeForIngredient(leadItem.name).then(recipeName => {
+        if (recipeName && banner.dataset.fp === fp && !banner.classList.contains('hidden')) {
+          descEl.textContent = `${leadItem.name} expires ${timing}${extraNote}. Idea: try ${recipeName}.`;
+        }
+      });
+    }
+  }
+}
+
+function handleNotificationNavigation(payload = {}) {
+  const tab = payload.tab || '';
+  const ingredient = payload.ingredient || '';
+  const filter = payload.filter || '';
+
+  clearNativeAppBadge();
+
+  if (tab === 'recipes' || ingredient) {
+    showScreen('recipesView');
+    if (ingredient) {
+      selectedPantryQueries = [ingredient];
+      selectedPantryQuery = ingredient;
+      if ($('recipeQuery')) $('recipeQuery').value = ingredient;
+      renderPantryChips();
+      if (typeof searchRecipes === 'function') {
+        searchRecipes([ingredient]);
+      }
+    }
+    return;
+  }
+
+  showScreen('homeView');
+  if (filter && ['expired', 'danger', 'warn', 'safe', 'all'].includes(filter)) {
+    currentFilter = filter;
+    currentCategoryFilter = '';
+    render();
+    showToast(`Filtered to ${filter} items`, 'info');
+  }
 }
 
 async function checkAndNotifyExpiringItems(force = false) {
-  if (!notifEnabled && !force) return;
+  // Always update the persistent in-app banner & clear native badge while actively viewing
+  renderCriticalInAppBanner();
+  if (document.visibilityState === 'visible') {
+    clearNativeAppBadge();
+  }
+
+  // Respect user controls: mute/snooze, quiet hours, and do NOT spam OS push while actively viewing the app
+  if (!force) {
+    if (!notifEnabled || isNotificationsSnoozed() || isInQuietHours()) return;
+    if (document.visibilityState === 'visible') return;
+  }
+
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
-  const thresholdDays = notifLevel === 'alert' ? 3 : 1;
-  const summary = buildExpiringSummary(thresholdDays);
-  if (!summary) return;
+  const snap = getUrgentFridgeSnapshot();
+  const hasUrgent = notifPrefs.urgent && (snap.expired.length > 0 || snap.danger.length > 0);
+  const hasDigest = notifPrefs.digest && snap.alert.length > 0;
+  if (!hasUrgent && !hasDigest) return;
 
+  const mealLabel = getMealWindowLabel();
+  const target = snap.cookTarget;
+  let recipeName = null;
+  if (target && notifPrefs.recipes) {
+    recipeName = await fetchQuickRecipeForIngredient(target.name);
+  }
+
+  let title = `${mealLabel}: Check your fridge`;
+  let body = '';
+  let tab = 'home';
+  let filter = 'danger';
+  let ingredient = '';
+
+  if (snap.danger.length > 0 && notifPrefs.urgent) {
+    const first = snap.danger[0];
+    const when = first.days === 0 ? 'today' : 'tomorrow';
+    title = `${mealLabel}: Use ${first.name} ${when}`;
+    body = recipeName
+      ? `Expires ${when}. Try ${recipeName} — tap for recipe.`
+      : `Expires ${when}. Tap to see quick recipes and avoid waste.`;
+    tab = 'recipes';
+    ingredient = first.name;
+  } else if (snap.expired.length > 0 && notifPrefs.urgent) {
+    title = `${snap.expired.length} expired item${snap.expired.length === 1 ? '' : 's'} to clear`;
+    body = `${snap.expired.slice(0, 2).map(i => i.name).join(', ')} passed its date. Tap to review.`;
+    tab = 'home';
+    filter = 'expired';
+  } else if (hasDigest) {
+    const first = snap.alert[0];
+    title = `${mealLabel}: Plan ahead for ${first.name}`;
+    body = recipeName
+      ? `${snap.alert.length} item(s) expiring in 2–3 days. Recipe idea: ${recipeName}.`
+      : `${snap.alert.length} item(s) expiring in 2–3 days. Tap to plan your meal.`;
+    tab = 'recipes';
+    ingredient = first.name;
+  }
+
+  const fp = `${toLocalIsoDate(new Date())}|${mealLabel}|${title}`;
   const lastKey = localStorage.getItem('sa_notif_last_key') || '';
-  if (!force && lastKey === summary.fingerprint) return;
+  if (!force && lastKey === fp) return;
 
-  const sent = await showPhoneNotification(summary.title, summary.body, 'spoiler-alert-daily');
+  const sent = await showPhoneNotification(title, body, {
+    tag: 'spoiler-alert-meal',
+    tab,
+    filter,
+    ingredient,
+    recipeName: recipeName || '',
+    url: ingredient ? `./?tab=recipes&ingredient=${encodeURIComponent(ingredient)}` : `./?tab=home&filter=${filter}`
+  });
   if (sent) {
-    localStorage.setItem('sa_notif_last_key', summary.fingerprint);
+    localStorage.setItem('sa_notif_last_key', fp);
   }
 }
 
@@ -3174,12 +3473,37 @@ function updateNotificationsUI() {
   const pill = $('notifStatusPill');
   const toggleBtn = $('notifToggleBtn');
   const iosBanner = $('notifIosBanner');
-  const levelChips = document.querySelectorAll('.notif-level-chip');
   const pushBadge = $('pushSubStatusBadge');
+  const snoozeLabel = $('notifSnoozeLabel');
 
-  levelChips.forEach(chip => {
-    chip.classList.toggle('active', chip.dataset.notifLevel === notifLevel);
+  document.querySelectorAll('.notif-cat-toggle').forEach(btn => {
+    const key = btn.dataset.notifCat;
+    const isOn = Boolean(notifPrefs[key]);
+    btn.classList.toggle('active', isOn);
+    btn.setAttribute('aria-pressed', String(isOn));
   });
+
+  const snoozed = isNotificationsSnoozed();
+  document.querySelectorAll('.notif-snooze-chip').forEach(chip => {
+    const mode = chip.dataset.snooze;
+    const isActive = (!snoozed && mode === '0') || (snoozed && mode !== '0' && (
+      (mode === '4' && (notifSnoozeUntil - Date.now()) <= 4.5 * 3600 * 1000) ||
+      (mode === 'tomorrow' && (notifSnoozeUntil - Date.now()) > 4.5 * 3600 * 1000)
+    ));
+    chip.classList.toggle('active', isActive);
+  });
+
+  if (snoozeLabel) {
+    if (snoozed) {
+      const until = new Date(notifSnoozeUntil);
+      const timeStr = until.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      snoozeLabel.textContent = `Muted until ${timeStr}`;
+    } else if (isInQuietHours()) {
+      snoozeLabel.textContent = 'Quiet hours active';
+    } else {
+      snoozeLabel.textContent = 'Active now';
+    }
+  }
 
   const needsIosInstall = isIosDevice() && !isStandalonePwa();
   if (iosBanner) {
@@ -3200,6 +3524,9 @@ function updateNotificationsUI() {
     } else if (perm === 'denied') {
       pill.textContent = 'Blocked';
       pill.classList.add('is-blocked');
+    } else if (snoozed) {
+      pill.textContent = 'Snoozed';
+      pill.classList.add('is-warn');
     } else if (perm === 'granted' && notifEnabled) {
       pill.textContent = 'Active';
       pill.classList.add('is-active');
@@ -3216,13 +3543,13 @@ function updateNotificationsUI() {
 
   if (pushBadge) {
     pushBadge.classList.toggle('is-ready', Boolean(currentPushSubscription));
-    pushBadge.textContent = currentPushSubscription ? 'Ready to copy' : 'Tap Enable first';
+    pushBadge.textContent = currentPushSubscription ? 'Ready' : 'Tap Enable first';
   }
 }
 
 async function togglePhoneNotifications() {
   if (isIosDevice() && !isStandalonePwa()) {
-    showToast('Add Spoiler Alert to your iPhone Home Screen first', 'error');
+    showToast('Add Spoiler Alert to your iPhone Home Screen first', 'warning');
     updateNotificationsUI();
     return;
   }
@@ -3257,21 +3584,12 @@ async function togglePhoneNotifications() {
   notifEnabled = true;
   localStorage.setItem('sa_notif_enabled', 'true');
   updateNotificationsUI();
-  showToast('Phone alerts enabled!', 'success');
-
-  const thresholdDays = notifLevel === 'alert' ? 3 : 1;
-  const summary = buildExpiringSummary(thresholdDays);
-  if (summary) {
-    await showPhoneNotification(summary.title, summary.body, 'spoiler-alert-welcome');
-    localStorage.setItem('sa_notif_last_key', summary.fingerprint);
-  } else {
-    await showPhoneNotification('Spoiler Alert Ready', 'You will be alerted whenever fridge items approach expiry.', 'spoiler-alert-welcome');
-  }
+  showToast('Meal-time phone alerts enabled!', 'success');
 }
 
 async function sendTestPhoneNotification() {
   if (isIosDevice() && !isStandalonePwa()) {
-    showToast('Open Spoiler Alert from your iPhone Home Screen first', 'error');
+    showToast('Open Spoiler Alert from your iPhone Home Screen first', 'warning');
     return;
   }
   if (!('Notification' in window)) {
@@ -3280,15 +3598,47 @@ async function sendTestPhoneNotification() {
   }
   if (Notification.permission !== 'granted') {
     await togglePhoneNotifications();
-    return;
+    if (Notification.permission !== 'granted') return;
   }
-  const thresholdDays = notifLevel === 'alert' ? 3 : 1;
-  const summary = buildExpiringSummary(thresholdDays);
-  const title = summary ? summary.title : 'Spoiler Alert Test';
-  const body = summary ? summary.body : 'All fridge items are fresh right now!';
-  const ok = await showPhoneNotification(title, body, 'spoiler-alert-test');
+
+  const snap = getUrgentFridgeSnapshot();
+  const mealLabel = getMealWindowLabel();
+  const target = snap.cookTarget || items[0] || null;
+  let recipeName = null;
+  if (target && notifPrefs.recipes) {
+    recipeName = await fetchQuickRecipeForIngredient(target.name);
+  }
+
+  let title = `${mealLabel}: All fridge items are fresh`;
+  let body = 'Nothing urgent right now — we will only ping when food needs attention.';
+  let ingredient = '';
+
+  if (snap.danger.length > 0) {
+    const first = snap.danger[0];
+    const when = first.days === 0 ? 'today' : 'tomorrow';
+    title = `${mealLabel}: Use ${first.name} ${when}`;
+    body = recipeName
+      ? `Expires ${when}. Try ${recipeName} — tap for recipe.`
+      : `Expires ${when}. Tap to see recipe ideas.`;
+    ingredient = first.name;
+  } else if (snap.expired.length > 0) {
+    title = `${snap.expired.length} expired item${snap.expired.length === 1 ? '' : 's'} to clear`;
+    body = `${snap.expired.slice(0, 2).map(i => i.name).join(', ')} passed its date. Tap to review.`;
+  } else if (target && recipeName) {
+    title = `${mealLabel} idea: ${recipeName}`;
+    body = `Uses ${target.name} from your fridge — tap to view the recipe.`;
+    ingredient = target.name;
+  }
+
+  const ok = await showPhoneNotification(title, body, {
+    tag: 'spoiler-alert-test',
+    tab: ingredient ? 'recipes' : 'home',
+    filter: snap.expired.length > 0 ? 'expired' : 'danger',
+    ingredient,
+    recipeName: recipeName || ''
+  });
   if (ok) {
-    showToast('Test notification sent!', 'success');
+    showToast('Test meal alert sent!', 'success');
   } else {
     showToast('Could not show notification — check phone settings', 'error');
   }
@@ -3296,7 +3646,7 @@ async function sendTestPhoneNotification() {
 
 async function copyPushSubscriptionToClipboard() {
   if (isIosDevice() && !isStandalonePwa()) {
-    showToast('Open Spoiler Alert from your iPhone Home Screen first', 'error');
+    showToast('Open Spoiler Alert from your iPhone Home Screen first', 'warning');
     return;
   }
   if (!('Notification' in window) || Notification.permission !== 'granted') {
@@ -3324,16 +3674,57 @@ async function copyPushSubscriptionToClipboard() {
       document.execCommand('copy');
       ta.remove();
     }
-    showToast('Device Push Key copied! Paste into GitHub Secret PUSH_SUBSCRIPTION.', 'success');
+    showToast('Device Push Key copied!', 'success');
   } catch (_) {
     window.prompt('Copy your Device Push Key:', json);
   }
+}
+
+function handleLaunchDeepLink() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const snooze = params.get('snooze');
+    const tab = params.get('tab');
+    const ingredient = params.get('ingredient');
+    const filter = params.get('filter');
+
+    if (snooze) {
+      setNotificationSnooze(snooze);
+    }
+    if (tab || ingredient || filter) {
+      setTimeout(() => handleNotificationNavigation({ tab, ingredient, filter }), 350);
+    }
+    if (snooze || tab || ingredient || filter) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  } catch (_) {}
 }
 
 function initNotificationsUI() {
   registerSpoilerServiceWorker().then(() => {
     if ('Notification' in window && Notification.permission === 'granted') {
       ensurePushSubscription();
+    }
+    clearNativeAppBadge();
+  });
+
+  // Listen for Service Worker deep-links & foreground push banners
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', event => {
+      const msg = event.data || {};
+      if (msg.type === 'NAVIGATE_NOTIFICATION') {
+        handleNotificationNavigation(msg.payload || {});
+      } else if (msg.type === 'IN_APP_PUSH_ALERT') {
+        renderCriticalInAppBanner(msg.payload || {});
+      } else if (msg.type === 'SNOOZE_NOTIFICATIONS') {
+        setNotificationSnooze(msg.hours || 4);
+      }
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      clearNativeAppBadge();
     }
   });
 
@@ -3346,17 +3737,53 @@ function initNotificationsUI() {
   const copyBtn = $('copyPushSubBtn');
   if (copyBtn) copyBtn.addEventListener('click', copyPushSubscriptionToClipboard);
 
-  document.querySelectorAll('.notif-level-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      notifLevel = chip.dataset.notifLevel || 'danger';
-      localStorage.setItem('sa_notif_level', notifLevel);
-      localStorage.removeItem('sa_notif_last_key');
+  document.querySelectorAll('.notif-cat-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.notifCat;
+      if (!key) return;
+      notifPrefs[key] = !notifPrefs[key];
+      saveNotifPrefs();
       updateNotificationsUI();
-      if (notifEnabled) checkAndNotifyExpiringItems(true);
+      renderCriticalInAppBanner();
     });
   });
 
+  document.querySelectorAll('.notif-snooze-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      setNotificationSnooze(chip.dataset.snooze || '0');
+    });
+  });
+
+  // Critical banner action buttons
+  const banner = $('criticalAlertBanner');
+  const recipeBtn = $('criticalBannerRecipeBtn');
+  const filterBtn = $('criticalBannerFilterBtn');
+  const closeBtn = $('criticalBannerCloseBtn');
+
+  if (recipeBtn) {
+    recipeBtn.addEventListener('click', () => {
+      const ing = banner?.dataset.ingredient || '';
+      handleNotificationNavigation({ tab: 'recipes', ingredient: ing });
+    });
+  }
+  if (filterBtn) {
+    filterBtn.addEventListener('click', () => {
+      const flt = banner?.dataset.filter || 'danger';
+      handleNotificationNavigation({ tab: 'home', filter: flt });
+    });
+  }
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      if (banner) {
+        dismissedBannerFingerprint = banner.dataset.fp || 'dismissed';
+        sessionStorage.setItem('sa_dismissed_banner_fp', dismissedBannerFingerprint);
+        banner.classList.add('hidden');
+      }
+    });
+  }
+
   updateNotificationsUI();
+  handleLaunchDeepLink();
 }
 
 initNotificationsUI();
