@@ -2790,7 +2790,7 @@ updateImpactStatsUI();
 showScreen('homeView');
 load();
 
-// 1:1 Pixel-Locked Shrinking Fixed Header (header shrinks 1px per 1px scrolled -> ZERO gap above All Items!)
+// 1:1 Pixel-Locked Smooth-Lerped Fixed Header (Zero CSS transition fighting, 120fps silky smooth!)
 (() => {
   const header = $('homeStickyHeader');
   const inner = header?.querySelector('.home-sticky-inner');
@@ -2806,7 +2806,102 @@ load();
   let greetH = 0;
   let breakdownH = 0;
   let headingH = 0;
-  let ticking = false;
+  let curY = 0;
+  let targetY = 0;
+  let rafId = null;
+  let lastFrameMs = 0;
+
+  const renderAtScroll = scrollPx => {
+    let rem = Math.max(0, scrollPx);
+
+    // Phase 1: Greeting block + its 12px gap (1:1)
+    const greetSpan = greetH + 12;
+    const gUsed = Math.min(rem, greetSpan);
+    rem -= gUsed;
+    const gP = greetSpan > 0 ? gUsed / greetSpan : 1;
+    const gVisH = Math.max(0, greetH - Math.min(gUsed, greetH));
+    const gGapShrink = Math.max(0, gUsed - greetH);
+    greetBlock.style.maxHeight = `${gVisH.toFixed(2)}px`;
+    greetBlock.style.opacity = Math.max(0, 1 - gP * 1.25).toFixed(3);
+    greetBlock.style.marginBottom = `${(-gGapShrink).toFixed(2)}px`;
+
+    if (topGreet) {
+      const tEase = Math.max(0, Math.min(1, (gP - 0.35) / 0.55));
+      topGreet.style.opacity = tEase.toFixed(3);
+      topGreet.style.transform = `translate3d(0, ${((1 - tEase) * 6).toFixed(2)}px, 0)`;
+      topGreet.setAttribute('aria-hidden', String(tEase < 0.5));
+    }
+
+    // Phase 2: Stored Items legend + card vertical padding/gap (1:1)
+    const cardPadShrinkMax = 10;
+    const cardGapShrinkMax = 3;
+    const bSpan = breakdownH + cardPadShrinkMax + cardGapShrinkMax;
+    const bUsed = Math.min(rem, bSpan);
+    rem -= bUsed;
+    const bP = bSpan > 0 ? bUsed / bSpan : 1;
+
+    const bVisH = Math.max(0, breakdownH - Math.min(bUsed, breakdownH));
+    const extraCardUsed = Math.max(0, bUsed - breakdownH);
+    const padShrink = Math.min(cardPadShrinkMax, extraCardUsed);
+    const gapShrink = Math.max(0, extraCardUsed - cardPadShrinkMax);
+
+    breakdown.style.maxHeight = `${bVisH.toFixed(2)}px`;
+    breakdown.style.opacity = Math.max(0, 1 - bP * 1.35).toFixed(3);
+    breakdown.style.marginTop = `${((1 - bP) * 2).toFixed(2)}px`;
+    if (amountLbl) amountLbl.style.opacity = Math.max(0, 1 - bP * 1.5).toFixed(3);
+
+    const padY = 15 - padShrink * 0.5;
+    card.style.padding = `${padY.toFixed(2)}px 16px`;
+    card.style.gap = `${(10 - gapShrink).toFixed(2)}px`;
+    card.style.borderRadius = `${(22 - bP * 5).toFixed(2)}px`;
+
+    // Phase 3: "How is My Fridge Doing?" heading + its 10px gap (1:1)
+    const hSpan = headingH + 10;
+    const hUsed = Math.min(rem, hSpan);
+    const hP = hSpan > 0 ? hUsed / hSpan : 1;
+    const hVisH = Math.max(0, headingH - Math.min(hUsed, headingH));
+    const hGapShrink = Math.max(0, hUsed - headingH);
+    heading.style.maxHeight = `${hVisH.toFixed(2)}px`;
+    heading.style.opacity = Math.max(0, 1 - hP * 1.35).toFixed(3);
+    heading.style.marginBottom = `${(-hGapShrink).toFixed(2)}px`;
+
+    header.classList.toggle('is-compact', (gP + bP + hP) > 1.2);
+  };
+
+  const stepLerp = now => {
+    rafId = null;
+    const homeVisible = !$('homeView')?.classList.contains('hidden');
+    if (!homeVisible) {
+      if (topGreet) {
+        topGreet.style.opacity = '0';
+        topGreet.setAttribute('aria-hidden', 'true');
+      }
+      return;
+    }
+
+    targetY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+    const dt = lastFrameMs ? Math.min(0.05, (now - lastFrameMs) / 1000) : 0.016;
+    lastFrameMs = now;
+
+    // Frame-rate independent smooth exponential lerp (snappy yet silky on 60Hz/120Hz)
+    const alpha = 1 - Math.exp(-28 * dt);
+    curY += (targetY - curY) * alpha;
+    if (Math.abs(targetY - curY) < 0.25) curY = targetY;
+
+    renderAtScroll(curY);
+
+    if (Math.abs(targetY - curY) >= 0.25) {
+      rafId = requestAnimationFrame(stepLerp);
+    } else {
+      lastFrameMs = 0;
+    }
+  };
+
+  const wakeLerp = () => {
+    if (rafId === null) {
+      rafId = requestAnimationFrame(stepLerp);
+    }
+  };
 
   const measureExpanded = () => {
     const homeVisible = !$('homeView')?.classList.contains('hidden');
@@ -2829,87 +2924,14 @@ load();
     breakdownH = breakdown.scrollHeight || 136;
     headingH = heading.scrollHeight || 30;
     spacer.style.height = `${header.offsetHeight}px`;
-    applyScrollShrink();
+
+    curY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+    targetY = curY;
+    renderAtScroll(curY);
   };
 
-  const applyScrollShrink = () => {
-    ticking = false;
-    const homeVisible = !$('homeView')?.classList.contains('hidden');
-    if (!homeVisible) {
-      if (topGreet) {
-        topGreet.style.opacity = '0';
-        topGreet.setAttribute('aria-hidden', 'true');
-      }
-      return;
-    }
-
-    // Consume scroll pixels 1:1 sequentially so Filter bar stays glued directly to All Items!
-    let rem = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
-
-    // Phase 1: Greeting block + its gap (greetSpan = greetH + 12px)
-    const greetSpan = greetH + 12;
-    const gUsed = Math.min(rem, greetSpan);
-    rem -= gUsed;
-    const gP = greetSpan > 0 ? gUsed / greetSpan : 1;
-    const gVisH = Math.max(0, greetH - Math.min(gUsed, greetH));
-    const gGapShrink = Math.max(0, gUsed - greetH);
-    greetBlock.style.maxHeight = `${gVisH.toFixed(1)}px`;
-    greetBlock.style.opacity = Math.max(0, 1 - gP * 1.25).toFixed(3);
-    greetBlock.style.marginBottom = `${(-gGapShrink).toFixed(1)}px`;
-
-    if (topGreet) {
-      const tEase = Math.max(0, Math.min(1, (gP - 0.35) / 0.55));
-      topGreet.style.opacity = tEase.toFixed(3);
-      topGreet.style.transform = `translate3d(0, ${((1 - tEase) * 6).toFixed(2)}px, 0)`;
-      topGreet.setAttribute('aria-hidden', String(tEase < 0.5));
-    }
-
-    // Phase 2: Stored Items legend + card vertical padding/gap (1:1)
-    const cardPadShrinkMax = 10; // 5px top + 5px bottom
-    const cardGapShrinkMax = 3;
-    const bSpan = breakdownH + cardPadShrinkMax + cardGapShrinkMax;
-    const bUsed = Math.min(rem, bSpan);
-    rem -= bUsed;
-    const bP = bSpan > 0 ? bUsed / bSpan : 1;
-
-    const bVisH = Math.max(0, breakdownH - Math.min(bUsed, breakdownH));
-    const extraCardUsed = Math.max(0, bUsed - breakdownH);
-    const padShrink = Math.min(cardPadShrinkMax, extraCardUsed);
-    const gapShrink = Math.max(0, extraCardUsed - cardPadShrinkMax);
-
-    breakdown.style.maxHeight = `${bVisH.toFixed(1)}px`;
-    breakdown.style.opacity = Math.max(0, 1 - bP * 1.35).toFixed(3);
-    breakdown.style.marginTop = `${((1 - bP) * 2).toFixed(1)}px`;
-    if (amountLbl) amountLbl.style.opacity = Math.max(0, 1 - bP * 1.5).toFixed(3);
-
-    const padY = 15 - padShrink * 0.5;
-    card.style.padding = `${padY.toFixed(1)}px 16px`;
-    card.style.gap = `${(10 - gapShrink).toFixed(1)}px`;
-    card.style.borderRadius = `${(22 - bP * 5).toFixed(1)}px`;
-
-    // Phase 3: "How is My Fridge Doing?" heading + its 10px gap (1:1)
-    const hSpan = headingH + 10;
-    const hUsed = Math.min(rem, hSpan);
-    const hP = hSpan > 0 ? hUsed / hSpan : 1;
-    const hVisH = Math.max(0, headingH - Math.min(hUsed, headingH));
-    const hGapShrink = Math.max(0, hUsed - headingH);
-    heading.style.maxHeight = `${hVisH.toFixed(1)}px`;
-    heading.style.opacity = Math.max(0, 1 - hP * 1.35).toFixed(3);
-    heading.style.marginBottom = `${(-hGapShrink).toFixed(1)}px`;
-
-    header.classList.toggle('is-compact', (gP + bP + hP) > 1.2);
-  };
-
-  window.addEventListener('scroll', () => {
-    if (!ticking) {
-      ticking = true;
-      requestAnimationFrame(applyScrollShrink);
-    }
-  }, { passive: true });
-
-  window.addEventListener('resize', () => {
-    requestAnimationFrame(measureExpanded);
-  }, { passive: true });
+  window.addEventListener('scroll', wakeLerp, { passive: true });
+  window.addEventListener('resize', () => requestAnimationFrame(measureExpanded), { passive: true });
 
   card.addEventListener('click', () => {
     if ((window.scrollY || 0) > 40) {

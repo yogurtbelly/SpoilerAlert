@@ -358,6 +358,7 @@ input, select, textarea {
   padding: 2px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
   background: var(--bg);
   border-bottom: 1px solid transparent;
+  contain: layout style;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -484,22 +485,8 @@ input, select, textarea {
   flex-direction: column;
   gap: 6px;
   margin-top: 2px;
-  max-height: 180px;
-  opacity: 1;
   overflow: hidden;
-  transition: max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, margin-top 0.26s ease;
-}
-
-.fridge-summary-card.collapsed .summary-breakdown {
-  max-height: 0;
-  opacity: 0;
-  margin-top: 0;
-  pointer-events: none;
-}
-
-.fridge-summary-card.collapsed .summary-bar-header span:last-child {
-  opacity: 0;
-  transition: opacity 0.18s ease;
+  will-change: max-height, opacity;
 }
 
 .breakdown-row {
