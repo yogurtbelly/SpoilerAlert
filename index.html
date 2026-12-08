@@ -239,19 +239,22 @@
         <p class="sub">We have curated the best recipes for you!</p>
       </section>
 
-      <section class="pantry-filter-card">
-        <div class="recipe-search-box">
-          <span class="recipe-search-icon" aria-hidden="true">
-            <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24">
-              <circle cx="11" cy="11" r="6.5" />
-              <line x1="16" y1="16" x2="20.5" y2="20.5" />
-            </svg>
-          </span>
-          <input id="recipeQuery" placeholder="Search recipes or ingredient..." class="recipe-search-input">
-          <button type="button" id="recipeSearchBtn" class="btn-primary recipe-search-btn">Search</button>
-        </div>
+      <!-- Figma-style Ice-Blue Search Pill -->
+      <div class="recipe-search-pill-wrap">
+        <span class="recipe-search-icon" aria-hidden="true">
+          <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="6.5" />
+            <line x1="16" y1="16" x2="20.5" y2="20.5" />
+          </svg>
+        </span>
+        <input id="recipeQuery" placeholder="Search Recipe" class="recipe-search-input" autocomplete="off">
+        <button type="button" id="recipeSearchBtn" class="recipe-search-go-btn" aria-label="Search recipes">Go</button>
+      </div>
+
+      <!-- Compact Filter / Pantry Controls -->
+      <section class="pantry-filter-card pantry-filter-compact">
         <div class="recipe-quick-modes" role="group" aria-label="Recipe filters">
-          <button type="button" id="matchAllBtn" class="recipe-mode-btn">
+          <button type="button" id="matchAllBtn" class="recipe-mode-btn active">
             <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
             </svg>
@@ -263,20 +266,18 @@
             </svg>
             <span>Favorites</span>
           </button>
-        </div>
-        <div class="pantry-section-head" id="pantrySectionHead">
-          <span class="card-title title-with-icon">
+          <button type="button" id="pantryExpandBtn" class="recipe-mode-btn pantry-toggle-pill" aria-expanded="false">
             <svg class="ui-svg-icon ui-svg-sm" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 10h16l-1.5 9a2 2 0 0 1-2 1.6h-9a2 2 0 0 1-2-1.6L4 10z" />
               <path d="M8.5 10L12 5l3.5 5" />
             </svg>
-            <span>Ingredients You Have</span>
-          </span>
-          <button type="button" id="pantryExpandBtn" class="pantry-expand-btn" aria-expanded="false">Expand ▾</button>
+            <span>Pantry ▾</span>
+          </button>
         </div>
-        <div id="pantryChips" class="pantry-grid"></div>
+        <div id="pantrySectionHead" class="hidden"></div>
+        <div id="pantryChips" class="pantry-grid hidden"></div>
         <div class="recipe-status-bar">
-          <span id="recipeQueryLabel" class="recipe-status-text">Tap an ingredient above</span>
+          <span id="recipeQueryLabel" class="recipe-status-text">Curated from your fridge</span>
           <span class="recipe-count-badge" id="recipeCount">0</span>
         </div>
       </section>

@@ -3015,3 +3015,649 @@ html.lg-svg-backdrop .nav-add-fab {
   border-radius: 4px;
   font-weight: 700;
 }
+
+/* ==========================================
+   Redesigned Recipes UI (Figma Spec)
+   ========================================== */
+.recipes-header-block {
+  padding: 2px 2px 4px;
+}
+
+.recipes-header-block h2 {
+  font-size: 1.48rem;
+  font-weight: 800;
+  color: #111827;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.recipes-header-block .sub {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #374151;
+  margin-top: 3px;
+}
+
+/* Ice-Blue Search Pill */
+.recipe-search-pill-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--primary-light);
+  border: 1.5px solid var(--primary-light);
+  border-radius: 999px;
+  padding: 6px 8px 6px 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.recipe-search-pill-wrap:focus-within {
+  border-color: var(--primary-sky);
+  box-shadow: 0 0 0 3px rgba(126, 188, 230, 0.25);
+}
+
+.recipe-search-pill-wrap .recipe-search-icon {
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.recipe-search-pill-wrap .recipe-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: inherit;
+  outline: none;
+  padding: 5px 0;
+}
+
+.recipe-search-pill-wrap .recipe-search-input::placeholder {
+  color: var(--primary);
+  opacity: 0.78;
+}
+
+.recipe-search-go-btn {
+  border: none;
+  background: var(--primary);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 6px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pantry-filter-compact {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pantry-filter-compact .recipe-status-bar {
+  padding-top: 2px;
+  border-top: none;
+}
+
+/* Recipe List Cards */
+.recipe-card {
+  background: #FFFFFB;
+  border: 1.5px solid var(--primary-light);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(54, 115, 156, 0.07);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.recipe-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary-sky);
+  box-shadow: 0 8px 20px rgba(54, 115, 156, 0.12);
+}
+
+.recipe-card.recipe-card-ready {
+  border-color: var(--primary-sky);
+  box-shadow: 0 4px 16px rgba(96, 165, 97, 0.12);
+}
+
+.recipe-banner {
+  position: relative;
+  height: 126px;
+  background: #e5eef5;
+  border-bottom: 1.25px solid var(--primary-light);
+}
+
+.recipe-fav-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--primary);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.recipe-fav-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.recipe-fav-btn.favorited {
+  background: #FEE2E2;
+  color: #E3170A;
+}
+
+.recipe-fav-btn.favorited svg {
+  fill: #E3170A;
+}
+
+.recipe-source-tag {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  background: rgba(255, 255, 251, 0.88);
+  color: #1f2937;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+.recipe-card-body {
+  padding: 13px 15px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.recipe-title {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1.25;
+}
+
+/* Figma Readiness Pill (Green for 100%, Ice-Blue for partial) */
+.recipe-match-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 12px 3px 4px;
+  border-radius: 999px;
+  border: 1.5px solid var(--primary);
+  background: var(--primary-light);
+  color: #111827;
+}
+
+.recipe-match-pill.match-complete {
+  background: var(--safe-light);
+  border-color: var(--safe);
+  color: #111827;
+}
+
+.recipe-match-pill .pct-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.recipe-match-pill.match-complete .pct-dot {
+  background: var(--safe);
+}
+
+.recipe-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.recipe-time-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--primary);
+}
+
+.recipe-time-inline svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.recipe-stars {
+  color: #F9A03F;
+  font-size: 1rem;
+  letter-spacing: 1.5px;
+  line-height: 1;
+}
+
+/* ==========================================
+   Recipe Detail Sheet (Figma Center + Right Screens)
+   ========================================== */
+.recipe-detail-sheet {
+  background: #FFFFFB;
+  padding: 12px 18px calc(28px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(95dvh - env(safe-area-inset-top, 0px));
+  gap: 14px;
+}
+
+.recipe-detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.recipe-back-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: var(--primary-light);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.recipe-back-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.recipe-detail-fav-btn {
+  position: static;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.25px solid var(--primary-light);
+  background: #FFFFFB;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.recipe-detail-fav-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.recipe-detail-fav-btn.favorited {
+  background: #FEE2E2;
+  border-color: #F7B9B5;
+  color: #E3170A;
+}
+
+.recipe-detail-fav-btn.favorited svg {
+  fill: #E3170A;
+}
+
+.recipe-sheet-hero {
+  height: 205px;
+  border-radius: 20px;
+  border: 1.5px solid var(--primary-light);
+  overflow: hidden;
+  background: #e5eef5;
+}
+
+.recipe-detail-title-block h2 {
+  font-size: 1.32rem;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1.22;
+}
+
+.recipe-detail-title-block p {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #4b5563;
+  margin-top: 3px;
+}
+
+/* 3-Segment Info Bar: Green (Easy) | Ocean Blue (30 min) | Ice Blue (Servings) */
+.recipe-meta-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.recipe-meta-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.recipe-meta-seg svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.recipe-meta-seg.seg-diff {
+  background: var(--safe);
+  color: #ffffff;
+}
+
+.recipe-meta-seg.seg-time {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.recipe-meta-seg.seg-serv {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+/* Ingredients | Amount Table Card */
+.recipe-ing-card {
+  background: #FFFFFB;
+  border: 1.5px solid var(--primary-light);
+  border-radius: 18px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recipe-ing-table-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #111827;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e5eef5;
+}
+
+.recipe-ing-table {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.recipe-ing-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #eef2f6;
+  font-size: 0.8rem;
+}
+
+.recipe-ing-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.recipe-ing-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.recipe-ing-icon-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ing-bg, var(--primary-light));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 3px;
+}
+
+.recipe-ing-icon-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.recipe-ing-name {
+  color: #111827;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.recipe-ing-row.is-have .recipe-ing-name {
+  color: #1f5c2e;
+}
+
+.recipe-ing-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.recipe-ing-amount {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #374151;
+  text-align: right;
+}
+
+.ing-mini-add {
+  border: 1px solid var(--primary-sky);
+  background: #FFFFFB;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ing-mini-add.added {
+  background: var(--safe-light);
+  border-color: var(--safe);
+  color: #2f6b30;
+}
+
+/* Let's Cook! Interactive Step Checklist */
+.recipe-steps-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recipe-steps-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.recipe-steps-heading h3 {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #111827;
+}
+
+.recipe-steps-progress {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.recipe-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recipe-step-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1.25px solid #D9D9D9;
+  background: #FFFFFB;
+  color: #111827;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+
+.recipe-step-card:active {
+  transform: scale(0.99);
+}
+
+.recipe-step-card.is-done {
+  background: var(--safe-light);
+  border: 1.5px solid var(--safe);
+}
+
+.recipe-step-num {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #111827;
+  min-width: 18px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.recipe-step-text {
+  flex: 1;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.38;
+  color: #1f2937;
+}
+
+.recipe-step-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.75px solid #1f2937;
+  background: transparent;
+  color: #1f2937;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.recipe-step-check svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.recipe-step-card.is-done .recipe-step-check {
+  background: var(--safe);
+  border-color: var(--safe);
+  color: #ffffff;
+}
+
+/* Bottom CTA: Outlined Green -> Solid Green when all steps done */
+.recipe-complete-btn {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.75px solid var(--safe);
+  background: #FFFFFB;
+  color: var(--safe);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.recipe-complete-btn.all-done {
+  background: var(--safe);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(96, 165, 97, 0.3);
+}
+
+.recipe-source-link-row {
+  display: flex;
+  justify-content: center;
+}
+
+.recipe-source-link {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}

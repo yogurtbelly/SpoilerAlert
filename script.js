@@ -378,12 +378,13 @@ function updateImpactStatsUI() {
   if ($('wasteScorePct')) $('wasteScorePct').textContent = `${rescuePct}%`;
   if ($('foodWeightSaved')) $('foodWeightSaved').textContent = `${(consumedCount * 0.35).toFixed(1)} kg`;
   if ($('recipeMealsCount')) {
+    const completedMeals = parseInt(localStorage.getItem('sa_completed_meals') || '0', 10) || 0;
     let favCount = 0;
     try {
       const favs = JSON.parse(localStorage.getItem('sa_fav_recipes') || '[]');
       if (Array.isArray(favs)) favCount = favs.length;
     } catch (_) {}
-    $('recipeMealsCount').textContent = favCount;
+    $('recipeMealsCount').textContent = Math.max(completedMeals, favCount);
   }
   recordDailyStreakCheckIn();
 }
@@ -1663,21 +1664,43 @@ function rankRecipesByReadiness(list) {
 function buildRecipeMatchPillHtml(stats) {
   if (!stats || stats.totalCount <= 0) return '';
   const isComplete = stats.missingCount === 0;
-  const tier = isComplete
-    ? 'match-complete'
-    : (stats.matchPct >= 70 ? 'match-high' : (stats.matchPct >= 40 ? 'match-mid' : 'match-low'));
-  const ringCol = isComplete ? '#ffffff' : (stats.matchPct >= 70 ? '#10b981' : (stats.matchPct >= 40 ? '#f59e0b' : '#111827'));
-  const label = isComplete
-    ? `✨ 100% Ready (${stats.haveCount}/${stats.totalCount})`
-    : `Ready (${stats.haveCount}/${stats.totalCount})`;
+  const tier = isComplete ? 'match-complete' : 'match-partial';
+  const label = `Ready (${stats.haveCount}/${stats.totalCount})`;
   return `
     <div class="recipe-match-pill ${tier}">
-      <span class="mini-ring" style="--ring-color:${ringCol};--ring-pct:${stats.matchPct}%">
-        <span class="mini-ring-inner">${stats.matchPct}</span>
-      </span>
+      <span class="pct-dot">${stats.matchPct}</span>
       <span>${label}</span>
     </div>
   `;
+}
+
+function parseRecipeSteps(rec) {
+  const raw = String(rec?.instructions || '').trim();
+  if (raw) {
+    let parts = raw
+      .split(/\r?\n+/)
+      .map(s => s.replace(/^\s*(?:step\s*\d+[:.)\-\s]*|\d+[.)]\s*)/i, '').trim())
+      .filter(s => s.length > 3);
+
+    if (parts.length <= 2) {
+      const sentences = raw
+        .replace(/\r?\n+/g, ' ')
+        .split(/(?<=[.!?])\s+/)
+        .map(s => s.replace(/^\s*(?:step\s*\d+[:.)\-\s]*|\d+[.)]\s*)/i, '').trim())
+        .filter(s => s.length > 6);
+      if (sentences.length > parts.length) parts = sentences;
+    }
+    if (parts.length > 0) return parts.slice(0, 12);
+  }
+
+  const ings = (rec?.ingredients || []).slice(0, 4).map(i => i.description).filter(Boolean);
+  const ingSummary = ings.length ? ings.join(', ') : 'your ingredients';
+  return [
+    `Gather and prep ${ingSummary}.`,
+    'Combine and season the ingredients according to taste.',
+    `Cook over medium heat for about ${rec?.cooking_time || 25} minutes until done.`,
+    'Plate and serve warm!'
+  ];
 }
 
 async function fetchRecipeDetail(recipeId) {
@@ -1721,7 +1744,7 @@ function setActiveRecipeMode(activeBtnId) {
 }
 
 let isPantryExpanded = false;
-let isPantryCollapsed = false;
+let isPantryCollapsed = true;
 
 function getUniqueSortedPantryItems() {
   const seen = new Set();
@@ -1738,13 +1761,8 @@ function getUniqueSortedPantryItems() {
 }
 
 function togglePantryExpand() {
-  const uniqueItems = getUniqueSortedPantryItems();
-  if (uniqueItems.length === 0) return;
-  if (uniqueItems.length > 4) {
-    isPantryExpanded = !isPantryExpanded;
-  } else {
-    isPantryCollapsed = !isPantryCollapsed;
-  }
+  isPantryCollapsed = !isPantryCollapsed;
+  isPantryExpanded = !isPantryCollapsed;
   renderPantryChips();
 }
 
@@ -1754,15 +1772,19 @@ function renderPantryChips() {
   if (!container) return;
   container.innerHTML = '';
 
-  const parent = container.parentNode;
-  let moreBtn = $('pantryMoreBtn');
-
   const uniqueItems = getUniqueSortedPantryItems();
+  if (expandBtn) {
+    const span = expandBtn.querySelector('span');
+    if (span) span.textContent = isPantryCollapsed ? `Pantry (${uniqueItems.length}) ▾` : `Pantry (${uniqueItems.length}) ▴`;
+    expandBtn.setAttribute('aria-expanded', String(!isPantryCollapsed));
+    expandBtn.classList.toggle('active', !isPantryCollapsed);
+  }
+
+  container.classList.toggle('hidden', isPantryCollapsed);
+  if (isPantryCollapsed) return;
+
   if (uniqueItems.length === 0) {
-    container.classList.remove('hidden', 'clamped');
-    if (expandBtn) expandBtn.classList.add('hidden');
-    if (moreBtn) moreBtn.remove();
-    container.innerHTML = '<span class="sub">No ingredients in this fridge yet. Add items in "My Fridge" or search manually below.</span>';
+    container.innerHTML = '<span class="sub">No ingredients in this fridge yet.</span>';
     return;
   }
 
@@ -1773,79 +1795,42 @@ function renderPantryChips() {
     selectedKeys.add(normalizeIngredientKey(selectedPantryQuery) || selectedPantryQuery.toLowerCase());
   }
 
-  const hasOverflow = uniqueItems.length > 4;
-  if (hasOverflow) {
-    container.classList.remove('hidden');
-    container.classList.toggle('clamped', !isPantryExpanded);
-    if (expandBtn) {
-      expandBtn.classList.remove('hidden');
-      expandBtn.textContent = isPantryExpanded ? 'Show Less ▴' : `Expand (${uniqueItems.length}) ▾`;
-      expandBtn.setAttribute('aria-expanded', String(isPantryExpanded));
-    }
-  } else {
-    container.classList.remove('clamped');
-    container.classList.toggle('hidden', isPantryCollapsed);
-    if (expandBtn) {
-      expandBtn.classList.remove('hidden');
-      expandBtn.textContent = isPantryCollapsed ? `Expand (${uniqueItems.length}) ▾` : 'Collapse ▴';
-      expandBtn.setAttribute('aria-expanded', String(!isPantryCollapsed));
-    }
-  }
-
-  if (!isPantryCollapsed || hasOverflow) {
-    uniqueItems.forEach(({ item, clean, key }) => {
-      const days = getDaysRemaining(item.expiry);
-      const dotClass = days <= 1 ? 'urgent' : (days <= 3 ? 'warn' : 'safe');
-      const isSelected = selectedKeys.has(key);
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `pantry-chip chip-${dotClass}${isSelected ? ' selected' : ''}`;
-      const label = formatChipLabel(clean);
-      chip.innerHTML = `
-        <span class="pantry-chip-main">
-          <span class="pantry-dot ${dotClass}"></span>
-          <img class="pantry-mini-icon" src="${(CATEGORY_GRAPHIC_MAP[detectCategory({ name: clean })] || CATEGORY_GRAPHIC_MAP['Produce']).icon}" alt="">
-          <span class="pantry-chip-label">${escapeHtml(label)}</span>
-        </span>
-        <span class="pantry-days">(${days}d)</span>
-      `;
-      chip.onclick = () => {
-        const existsIdx = selectedPantryQueries.findIndex(
-          q => (normalizeIngredientKey(q) || q.toLowerCase()) === key
-        );
-        if (existsIdx >= 0) {
-          selectedPantryQueries.splice(existsIdx, 1);
-        } else {
-          selectedPantryQueries.push(clean);
-        }
-        selectedPantryQuery = selectedPantryQueries[0] || '';
-        $('recipeQuery').value = selectedPantryQueries.join(', ');
-        renderPantryChips();
-        if (selectedPantryQueries.length > 0) {
-          searchRecipes(selectedPantryQueries);
-        } else {
-          findRecipesWithAllFridge();
-        }
-      };
-      container.appendChild(chip);
-    });
-  }
-
-  if (hasOverflow && parent) {
-    if (!moreBtn) {
-      moreBtn = document.createElement('button');
-      moreBtn.type = 'button';
-      moreBtn.id = 'pantryMoreBtn';
-      moreBtn.className = 'pantry-more-btn';
-      moreBtn.onclick = togglePantryExpand;
-      parent.insertBefore(moreBtn, container.nextSibling);
-    }
-    moreBtn.textContent = isPantryExpanded
-      ? 'Show fewer ingredients ▴'
-      : `Show all ${uniqueItems.length} ingredients — Tap to expand ▾`;
-  } else if (moreBtn) {
-    moreBtn.remove();
-  }
+  uniqueItems.forEach(({ item, clean, key }) => {
+    const days = getDaysRemaining(item.expiry);
+    const dotClass = days <= 1 ? 'urgent' : (days <= 3 ? 'warn' : 'safe');
+    const isSelected = selectedKeys.has(key);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `pantry-chip chip-${dotClass}${isSelected ? ' selected' : ''}`;
+    const label = formatChipLabel(clean);
+    chip.innerHTML = `
+      <span class="pantry-chip-main">
+        <span class="pantry-dot ${dotClass}"></span>
+        <img class="pantry-mini-icon" src="${(CATEGORY_GRAPHIC_MAP[detectCategory({ name: clean })] || CATEGORY_GRAPHIC_MAP['Produce']).icon}" alt="">
+        <span class="pantry-chip-label">${escapeHtml(label)}</span>
+      </span>
+      <span class="pantry-days">(${days}d)</span>
+    `;
+    chip.onclick = () => {
+      const existsIdx = selectedPantryQueries.findIndex(
+        q => (normalizeIngredientKey(q) || q.toLowerCase()) === key
+      );
+      if (existsIdx >= 0) {
+        selectedPantryQueries.splice(existsIdx, 1);
+      } else {
+        selectedPantryQueries.push(clean);
+      }
+      selectedPantryQuery = selectedPantryQueries[0] || '';
+      $('recipeQuery').value = selectedPantryQueries.join(', ');
+      renderPantryChips();
+      if (selectedPantryQueries.length > 0) {
+        searchRecipes(selectedPantryQueries);
+      } else {
+        findRecipesWithAllFridge();
+      }
+    };
+    container.appendChild(chip);
+  });
 }
 
 let favoriteRecipes = JSON.parse(localStorage.getItem('sa_fav_recipes') || '[]');
@@ -1907,19 +1892,21 @@ function renderRecipeCards(ranked) {
     const starCount = (stats && stats.matchPct >= 80) ? 5 : ((stats && stats.matchPct >= 50) ? 4 : 3);
     const stars = '★'.repeat(starCount) + '☆'.repeat(5 - starCount);
     const fav = isFavoriteRecipe(rec.id);
+    const heartSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2C12 20.2 4.5 15.4 4.5 9.6C4.5 7 6.5 5 9 5C10.6 5 11.7 5.8 12 6.8C12.3 5.8 13.4 5 15 5C17.5 5 19.5 7 19.5 9.6C19.5 15.4 12 20.2 12 20.2Z"/></svg>';
+    const clockSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>';
 
     card.innerHTML = `
       <div class="recipe-banner">
         <img class="recipe-thumb" src="${escapeHtml(normalizeImageUrl(rec.image_url))}" alt="${escapeHtml(rec.title)}" loading="lazy">
-        <button type="button" class="recipe-fav-btn${fav ? ' favorited' : ''}" title="Favorite recipe" aria-label="Favorite recipe">${fav ? '❤️' : '🤍'}</button>
-        <span class="recipe-source-tag">${escapeHtml(rec.publisher)}</span>
+        <button type="button" class="recipe-fav-btn${fav ? ' favorited' : ''}" title="Favorite recipe" aria-label="Favorite recipe">${heartSvg}</button>
+        <span class="recipe-source-tag">${escapeHtml(rec.publisher || 'source')}</span>
       </div>
       <div class="recipe-card-body">
         <div class="recipe-title">${escapeHtml(rec.title)}</div>
         ${matchHtml}
         <div class="recipe-card-footer">
-          <span>🕒 ${cookMins} min</span>
-          <span class="recipe-stars">${stars}</span>
+          <span class="recipe-time-inline">${clockSvg}<span>${cookMins} min</span></span>
+          <span class="recipe-stars" aria-label="${starCount} out of 5 stars">${stars}</span>
         </div>
       </div>
     `;
@@ -1929,7 +1916,6 @@ function renderRecipeCards(ranked) {
       e.stopPropagation();
       const nowFav = toggleFavoriteRecipe(rec);
       favBtn.classList.toggle('favorited', nowFav);
-      favBtn.textContent = nowFav ? '❤️' : '🤍';
     };
 
     card.onclick = () => openRecipeDetail(rec.id);
@@ -2304,58 +2290,100 @@ async function openRecipeDetail(recipeId) {
 
   try {
     const rec = await fetchRecipeDetail(recipeId);
-    const stats = scoreRecipe(rec);
     const fav = isFavoriteRecipe(rec.id);
+    const steps = parseRecipeSteps(rec);
+    const cookMins = rec.cooking_time || 30;
+    const servings = rec.servings || 2;
+    const difficulty = (cookMins <= 25 && steps.length <= 6) ? 'Easy' : (cookMins <= 45 ? 'Medium' : 'Hard');
 
     const matchedFridgeNames = new Set();
     const ingHtml = (rec.ingredients || []).map(ing => {
-      const label = [ing.quantity, ing.unit, ing.description].filter(Boolean).join(' ');
-      const matches = findMatchingFridgeItems(ing.description);
+      const desc = (ing.description || '').trim();
+      const amount = [ing.quantity, ing.unit].filter(Boolean).join(' ').trim() || 'To taste';
+      const matches = findMatchingFridgeItems(desc);
       const inFridge = matches.length > 0;
-      const isStaple = !inFridge && isStapleIngredient(ing.description);
+      const isStaple = !inFridge && isStapleIngredient(desc);
       const hasIt = inFridge || isStaple;
       matches.forEach(m => matchedFridgeNames.add(m.name));
 
-      const badgeHtml = inFridge
-        ? '<span class="ing-badge have">✓ In Fridge</span>'
-        : (isStaple
-            ? '<span class="ing-badge staple">✓ Staple</span>'
-            : (() => {
-                const ingKey = normalizeIngredientKey(ing.description) || (ing.description || '').toLowerCase();
-                const onList = shoppingList.some(it => (normalizeIngredientKey(it.name) || it.name.toLowerCase()) === ingKey);
-                return `<button type="button" class="ing-badge miss ing-add-shop-btn${onList ? ' added' : ''}" data-ing="${escapeHtml(ing.description)}">${onList ? '✓ On List' : '+ Need'}</button>`;
-              })());
+      const graphic = getFoodGraphic(desc, detectCategory({ name: desc }));
+      const ingKey = normalizeIngredientKey(desc) || desc.toLowerCase();
+      const onList = shoppingList.some(it => (normalizeIngredientKey(it.name) || it.name.toLowerCase()) === ingKey);
+      const shopBtn = !hasIt
+        ? `<button type="button" class="ing-mini-add ing-add-shop-btn${onList ? ' added' : ''}" data-ing="${escapeHtml(desc)}" title="Add to shopping list">${onList ? '✓' : '+'}</button>`
+        : '';
+
       return `
-        <li class="recipe-ing-item ${hasIt ? 'have' : ''}">
-          <span>${escapeHtml(label)}</span>
-          ${badgeHtml}
+        <li class="recipe-ing-row${hasIt ? ' is-have' : ''}">
+          <span class="recipe-ing-left">
+            <span class="recipe-ing-icon-circle" style="--ing-bg:${graphic.bg}">${graphic.svg}</span>
+            <span class="recipe-ing-name">${escapeHtml(formatChipLabel(desc))}</span>
+          </span>
+          <span class="recipe-ing-right">
+            <span class="recipe-ing-amount">${escapeHtml(amount)}</span>
+            ${shopBtn}
+          </span>
         </li>
       `;
     }).join('');
 
+    const checkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="5 12.5 10 17.5 19 7.5"/></svg>';
+    const stepsHtml = steps.map((stepText, idx) => `
+      <button type="button" class="recipe-step-card" data-step-idx="${idx}" aria-pressed="false">
+        <span class="recipe-step-num">${idx + 1}</span>
+        <span class="recipe-step-text">${escapeHtml(stepText)}</span>
+        <span class="recipe-step-check" aria-hidden="true">${checkSvg}</span>
+      </button>
+    `).join('');
+
     const matchedCount = matchedFridgeNames.size;
+    const heartSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2C12 20.2 4.5 15.4 4.5 9.6C4.5 7 6.5 5 9 5C10.6 5 11.7 5.8 12 6.8C12.3 5.8 13.4 5 15 5C17.5 5 19.5 7 19.5 9.6C19.5 15.4 12 20.2 12 20.2Z"/></svg>';
 
     detailCard.innerHTML = `
       <div class="sheet-grabber-wrap" id="recipeSheetGrabber"><div class="sheet-grabber"></div></div>
+      <div class="recipe-detail-topbar">
+        <button type="button" id="closeRecipeDetailBtn" class="recipe-back-btn" aria-label="Back to recipes">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button type="button" id="sheetFavBtn" class="recipe-detail-fav-btn${fav ? ' favorited' : ''}" aria-label="Favorite">${heartSvg}</button>
+      </div>
       <div class="recipe-sheet-hero">
         <img src="${escapeHtml(normalizeImageUrl(rec.image_url))}" alt="${escapeHtml(rec.title)}">
-        <button type="button" id="closeRecipeDetailBtn" class="recipe-sheet-close" aria-label="Close">✕</button>
-        <button type="button" id="sheetFavBtn" class="recipe-fav-btn${fav ? ' favorited' : ''}" aria-label="Favorite">${fav ? '❤️' : '🤍'}</button>
-        <span class="recipe-source-tag">${escapeHtml(rec.publisher)}</span>
       </div>
-      <div class="recipe-detail-header">
-        <h2 style="font-size:1.25rem;font-weight:800;line-height:1.25;">${escapeHtml(rec.title)}</h2>
-        <div class="recipe-meta">
-          ${buildRecipeMatchPillHtml(stats)}
-          <span>🕒 ${rec.cooking_time || 30} min</span>
-          <span>🍽️ ${rec.servings || 4} servings</span>
+      <div class="recipe-detail-title-block">
+        <h2>${escapeHtml(rec.title)}</h2>
+        <p>${escapeHtml(rec.publisher || 'We have curated the best recipes for you!')}</p>
+      </div>
+      <div class="recipe-meta-bar">
+        <div class="recipe-meta-seg seg-diff">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="18" x2="6" y2="14"/><line x1="12" y1="18" x2="12" y2="10"/><line x1="18" y1="18" x2="18" y2="6"/></svg>
+          <span>${difficulty}</span>
+        </div>
+        <div class="recipe-meta-seg seg-time">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          <span>${cookMins} min</span>
+        </div>
+        <div class="recipe-meta-seg seg-serv">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v7a2.5 2.5 0 0 0 5 0V3M8.5 3v18M16 3v18M16 3c2.5 1 3 4 3 6.5h-3"/></svg>
+          <span>${servings} Servings</span>
         </div>
       </div>
-      <ul class="recipe-ing-list">${ingHtml}</ul>
-      <div class="recipe-detail-actions">
-        ${matchedCount > 0 ? `<button type="button" id="useMatchedBtn" class="btn-primary">🍳 Cooked! Remove ${matchedCount} Used Item${matchedCount === 1 ? '' : 's'}</button>` : '<span class="sub">No fridge items to deduct (staples kept)</span>'}
-        <a href="${escapeHtml(rec.source_url)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="text-decoration:none;padding:9px 14px;font-size:0.82rem;">Full Directions ↗</a>
-      </div>
+      <section class="recipe-ing-card">
+        <div class="recipe-ing-table-head">
+          <span>Ingredients</span>
+          <span>Amount</span>
+        </div>
+        <ul class="recipe-ing-table">${ingHtml}</ul>
+      </section>
+      <section class="recipe-steps-section">
+        <div class="recipe-steps-heading">
+          <h3>Let's Cook!</h3>
+          <span class="recipe-steps-progress" id="recipeStepsProgress">0/${steps.length} done</span>
+        </div>
+        <div class="recipe-steps-list" id="recipeStepsList">${stepsHtml}</div>
+      </section>
+      <button type="button" id="recipeCompleteBtn" class="recipe-complete-btn">RECIPE COMPLETED!</button>
+      ${rec.source_url ? `<div class="recipe-source-link-row"><a href="${escapeHtml(rec.source_url)}" target="_blank" rel="noopener noreferrer" class="recipe-source-link">View Original Source ↗</a></div>` : ''}
     `;
 
     $('closeRecipeDetailBtn').onclick = closeRecipeDetail;
@@ -2363,18 +2391,40 @@ async function openRecipeDetail(recipeId) {
       btn.onclick = () => {
         if (addShoppingItem(btn.dataset.ing)) {
           btn.classList.add('added');
-          btn.textContent = '✓ On List';
+          btn.textContent = '✓';
         }
       };
     });
+
     const sheetFavBtn = $('sheetFavBtn');
     if (sheetFavBtn) {
       sheetFavBtn.onclick = () => {
         const nowFav = toggleFavoriteRecipe(rec);
         sheetFavBtn.classList.toggle('favorited', nowFav);
-        sheetFavBtn.textContent = nowFav ? '❤️' : '🤍';
       };
     }
+
+    const completeBtn = $('recipeCompleteBtn');
+    const progressEl = $('recipeStepsProgress');
+    const stepCards = Array.from(detailCard.querySelectorAll('.recipe-step-card'));
+
+    const updateStepProgress = () => {
+      const doneCount = stepCards.filter(c => c.classList.contains('is-done')).length;
+      if (progressEl) progressEl.textContent = `${doneCount}/${stepCards.length} done`;
+      if (completeBtn) {
+        const allDone = stepCards.length > 0 && doneCount === stepCards.length;
+        completeBtn.classList.toggle('all-done', allDone);
+      }
+    };
+
+    stepCards.forEach(card => {
+      card.onclick = () => {
+        const next = !card.classList.contains('is-done');
+        card.classList.toggle('is-done', next);
+        card.setAttribute('aria-pressed', String(next));
+        updateStepProgress();
+      };
+    });
 
     const grabber = $('recipeSheetGrabber');
     if (grabber) {
@@ -2400,24 +2450,30 @@ async function openRecipeDetail(recipeId) {
       grabber.addEventListener('pointercancel', endDrag);
     }
 
-    const useBtn = $('useMatchedBtn');
-    if (useBtn) {
-      useBtn.onclick = async () => {
+    if (completeBtn) {
+      completeBtn.onclick = async () => {
         if (isSavingOrLoading) return;
-        isSavingOrLoading = true;
-        items = items.filter(it => !matchedFridgeNames.has(it.name));
-        bumpConsumedCount(matchedCount);
-        render();
-        try {
-          await save(`Cooked ${rec.title} — removed ${matchedCount} used item(s)`);
-          showToast(`Removed ${matchedCount} used ingredient(s) from ${getActiveProfile().name}!`, 'success');
-          openRecipeDetail(recipeId);
-        } catch (e) {
-          showToast('Failed to update GitHub: ' + e.message, 'error');
-          await load();
-        } finally {
-          isSavingOrLoading = false;
+        const prevMeals = parseInt(localStorage.getItem('sa_completed_meals') || '0', 10) || 0;
+        localStorage.setItem('sa_completed_meals', String(prevMeals + 1));
+
+        if (matchedCount > 0) {
+          isSavingOrLoading = true;
+          items = items.filter(it => !matchedFridgeNames.has(it.name));
+          bumpConsumedCount(matchedCount);
+          render();
+          try {
+            await save(`Completed recipe: ${rec.title} — used ${matchedCount} item(s)`);
+            showToast(`Nice work! Completed ${rec.title} and cleared ${matchedCount} used item(s).`, 'success');
+          } catch (e) {
+            showToast('Recipe logged! (GitHub sync skipped: ' + e.message + ')', 'warning');
+          } finally {
+            isSavingOrLoading = false;
+          }
+        } else {
+          updateImpactStatsUI();
+          showToast(`Nice work! Completed ${rec.title}!`, 'success');
         }
+        closeRecipeDetail();
       };
     }
   } catch (e) {
