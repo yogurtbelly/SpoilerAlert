@@ -447,7 +447,7 @@
         <ul id="shoppingList" class="shopping-list"></ul>
       </section>
 
-      <!-- Phone Notifications (PWA + Background ntfy.sh Push) -->
+      <!-- Phone Notifications (Native PWA Web Push) -->
       <section class="card profile-feature-card notif-card" id="notificationsCard">
         <div class="card-header">
           <span class="card-title title-with-icon">
@@ -460,10 +460,10 @@
           <span class="notif-status-pill" id="notifStatusPill">Off</span>
         </div>
 
-        <p class="notif-desc">Get alerts on your phone when fridge items are about to expire.</p>
+        <p class="notif-desc">Get native alerts on your phone directly from Spoiler Alert — no extra app needed.</p>
 
         <div id="notifIosBanner" class="notif-ios-banner hidden">
-          On iPhone, tap <strong>Share → Add to Home Screen</strong> and open Spoiler Alert from your Home Screen to enable PWA alerts.
+          On iPhone, tap <strong>Share → Add to Home Screen</strong> and open Spoiler Alert from your Home Screen to enable phone notifications.
         </div>
 
         <div class="notif-actions-row">
@@ -481,17 +481,14 @@
 
         <div class="notif-divider"></div>
 
-        <div class="notif-ntfy-block">
-          <div class="notif-ntfy-head">
-            <span class="notif-sub-label">Daily Background Push (ntfy.sh)</span>
-            <span class="notif-badge-mini">Works when closed</span>
+        <div class="notif-push-block">
+          <div class="notif-push-head">
+            <span class="notif-sub-label">Daily Background Push (8:00 AM)</span>
+            <span class="notif-badge-mini" id="pushSubStatusBadge">Not linked</span>
           </div>
-          <p class="notif-hint">Runs automatically via GitHub Actions every morning at 8:00 AM WIB.</p>
-          <div class="shopping-row">
-            <input id="ntfyTopicInput" class="pill-search-input" placeholder="Private topic (e.g. spoileralert-myfridge)" maxlength="64" autocomplete="off">
-            <button type="button" id="ntfyTestBtn" class="btn-primary recipe-search-btn">Test Push</button>
-          </div>
-          <p class="notif-steps">1. Install the free <strong>ntfy</strong> app on your phone &amp; subscribe to your topic. 2. Add the same topic as GitHub Secret <code>NTFY_TOPIC</code> in repo Settings → Secrets → Actions.</p>
+          <p class="notif-hint">Sends native notifications to your locked phone even when Spoiler Alert is closed.</p>
+          <button type="button" id="copyPushSubBtn" class="btn-outline notif-copy-btn">Copy Device Push Key</button>
+          <p class="notif-steps">One-time setup: tap <strong>Enable Phone Alerts</strong>, then tap <strong>Copy Device Push Key</strong> and paste it into GitHub Secret <code>PUSH_SUBSCRIPTION</code>.</p>
         </div>
       </section>
 

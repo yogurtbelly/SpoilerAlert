@@ -2802,13 +2802,13 @@ html.lg-svg-backdrop .nav-add-fab {
   margin: 2px 0;
 }
 
-.notif-ntfy-block {
+.notif-push-block {
   display: flex;
   flex-direction: column;
   gap: 7px;
 }
 
-.notif-ntfy-head {
+.notif-push-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2820,8 +2820,19 @@ html.lg-svg-backdrop .nav-add-fab {
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.notif-badge-mini.is-ready {
   background: var(--safe-light);
   color: #2f6b30;
+}
+
+.notif-copy-btn {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 0.82rem;
 }
 
 .notif-hint {

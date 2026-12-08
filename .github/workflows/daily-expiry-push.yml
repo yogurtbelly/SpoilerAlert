@@ -22,19 +22,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check items.json and send ntfy.sh push
+      - name: Install web-push
+        run: npm install --no-save web-push
+
+      - name: Check items.json and send native Web Push
         env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          VAPID_PUBLIC_KEY: BN8VQfPk51RPgeTv061AVICVkTKNkRB_PoJgRGUk4AYg6obzPMq6WsRa1TqK7EOCZM_u1hKuDqVmjYzqRUqT6Ik
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
           FORCE_NOTIFY: ${{ github.event.inputs.force_notify || 'false' }}
-          APP_URL: https://yogurtbelly.github.io/SpoilerAlert/
         run: |
           node - <<'EOF'
           const fs = require('fs');
+          const webpush = require('web-push');
 
-          const topic = (process.env.NTFY_TOPIC || '').trim();
-          if (!topic) {
-            console.log('NTFY_TOPIC secret is not configured yet. Add it in Repo Settings -> Secrets and variables -> Actions.');
+          const pubKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
+          const privKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
+          const subRaw = (process.env.PUSH_SUBSCRIPTION || '').trim();
+
+          if (!privKey || !subRaw) {
+            console.log('Add VAPID_PRIVATE_KEY and PUSH_SUBSCRIPTION in Repo Settings -> Secrets -> Actions to enable background push.');
             process.exit(0);
+          }
+
+          let subscriptions = [];
+          try {
+            const parsed = JSON.parse(subRaw);
+            subscriptions = Array.isArray(parsed) ? parsed : [parsed];
+          } catch (err) {
+            console.error('PUSH_SUBSCRIPTION secret is not valid JSON:', err.message);
+            process.exit(1);
           }
 
           if (!fs.existsSync('items.json')) {
@@ -79,8 +96,6 @@ jobs:
 
           let title = 'Spoiler Alert: All Fridge Items Fresh';
           let body = `All ${items.length} stored item(s) are currently fresh.`;
-          let priority = 'default';
-          let tags = 'white_check_mark,fridge';
 
           if (totalFlagged > 0) {
             title = `Spoiler Alert: ${totalFlagged} item${totalFlagged === 1 ? '' : 's'} need attention`;
@@ -88,29 +103,29 @@ jobs:
             if (expired.length) lines.push(`Expired (${expired.length}): ${expired.join(', ')}`);
             if (danger.length)  lines.push(`Danger (${danger.length}): ${danger.join(', ')}`);
             if (alert.length)   lines.push(`Alert (${alert.length}): ${alert.join(', ')}`);
-            body = lines.join('\n');
-            priority = (expired.length > 0 || danger.length > 0) ? 'high' : 'default';
-            tags = (expired.length > 0 || danger.length > 0) ? 'rotating_light,fridge' : 'warning,fridge';
+            body = lines.join(' • ');
           }
 
-          fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
-            method: 'POST',
-            headers: {
-              'Title': title,
-              'Priority': priority,
-              'Tags': tags,
-              'Click': process.env.APP_URL
-            },
-            body
-          })
-            .then(async res => {
-              if (!res.ok) {
-                throw new Error(`ntfy HTTP ${res.status}: ${await res.text()}`);
-              }
-              console.log('Push notification sent successfully:', title);
-            })
-            .catch(err => {
-              console.error('Failed to send ntfy push:', err);
-              process.exit(1);
-            });
+          webpush.setVapidDetails(
+            'https://yogurtbelly.github.io/SpoilerAlert/',
+            pubKey,
+            privKey
+          );
+
+          const payload = JSON.stringify({
+            title,
+            body,
+            tag: 'spoiler-alert-daily-push'
+          });
+
+          Promise.all(
+            subscriptions.map(sub =>
+              webpush.sendNotification(sub, payload).then(() => {
+                console.log('Native push sent:', title);
+              })
+            )
+          ).catch(err => {
+            console.error('Web Push failed:', err.statusCode || '', err.body || err.message);
+            process.exit(1);
+          });
           EOF

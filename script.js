@@ -3036,12 +3036,25 @@ setInterval(silentSync, 5000);
 window.addEventListener('focus', silentSync);
 
 // ==========================================
-// Phone Notifications (PWA Service Worker + ntfy.sh)
+// Phone Notifications (Native PWA Web Push + Service Worker)
 // ==========================================
+const VAPID_PUBLIC_KEY = 'BN8VQfPk51RPgeTv061AVICVkTKNkRB_PoJgRGUk4AYg6obzPMq6WsRa1TqK7EOCZM_u1hKuDqVmjYzqRUqT6Ik';
+
 let swRegistration = null;
+let currentPushSubscription = null;
 let notifEnabled = localStorage.getItem('sa_notif_enabled') === 'true';
 let notifLevel = localStorage.getItem('sa_notif_level') || 'danger'; // 'danger' (<=1d) | 'alert' (<=3d)
-let ntfyTopic = localStorage.getItem('sa_ntfy_topic') || '';
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i++) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
 
 function isIosDevice() {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -3056,9 +3069,30 @@ async function registerSpoilerServiceWorker() {
   if (!('serviceWorker' in navigator)) return null;
   try {
     swRegistration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+    await navigator.serviceWorker.ready;
     return swRegistration;
   } catch (err) {
     console.warn('Service worker registration failed:', err);
+    return null;
+  }
+}
+
+async function ensurePushSubscription() {
+  const reg = swRegistration || (await registerSpoilerServiceWorker());
+  if (!reg || !('pushManager' in reg)) return null;
+  try {
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub && Notification.permission === 'granted') {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      });
+    }
+    currentPushSubscription = sub;
+    updateNotificationsUI();
+    return sub;
+  } catch (err) {
+    console.warn('PushManager subscribe failed:', err);
     return null;
   }
 }
@@ -3141,11 +3175,7 @@ function updateNotificationsUI() {
   const toggleBtn = $('notifToggleBtn');
   const iosBanner = $('notifIosBanner');
   const levelChips = document.querySelectorAll('.notif-level-chip');
-  const topicInput = $('ntfyTopicInput');
-
-  if (topicInput && topicInput.value !== ntfyTopic) {
-    topicInput.value = ntfyTopic;
-  }
+  const pushBadge = $('pushSubStatusBadge');
 
   levelChips.forEach(chip => {
     chip.classList.toggle('active', chip.dataset.notifLevel === notifLevel);
@@ -3179,11 +3209,14 @@ function updateNotificationsUI() {
   }
 
   if (toggleBtn) {
-    if (perm === 'granted' && notifEnabled) {
-      toggleBtn.textContent = 'Disable Phone Alerts';
-    } else {
-      toggleBtn.textContent = 'Enable Phone Alerts';
-    }
+    toggleBtn.textContent = (perm === 'granted' && notifEnabled)
+      ? 'Disable Phone Alerts'
+      : 'Enable Phone Alerts';
+  }
+
+  if (pushBadge) {
+    pushBadge.classList.toggle('is-ready', Boolean(currentPushSubscription));
+    pushBadge.textContent = currentPushSubscription ? 'Ready to copy' : 'Tap Enable first';
   }
 }
 
@@ -3220,6 +3253,7 @@ async function togglePhoneNotifications() {
   }
 
   await registerSpoilerServiceWorker();
+  await ensurePushSubscription();
   notifEnabled = true;
   localStorage.setItem('sa_notif_enabled', 'true');
   updateNotificationsUI();
@@ -3260,45 +3294,48 @@ async function sendTestPhoneNotification() {
   }
 }
 
-async function sendNtfyTestPush() {
-  const input = $('ntfyTopicInput');
-  const raw = (input ? input.value : ntfyTopic).trim().replace(/^https?:\/\/ntfy\.sh\//i, '').replace(/^\/+/, '');
-  if (!raw || !/^[A-Za-z0-9_-]{3,64}$/.test(raw)) {
-    showToast('Enter a topic name (letters, numbers, - or _)', 'error');
-    if (input) input.focus();
+async function copyPushSubscriptionToClipboard() {
+  if (isIosDevice() && !isStandalonePwa()) {
+    showToast('Open Spoiler Alert from your iPhone Home Screen first', 'error');
+    return;
+  }
+  if (!('Notification' in window) || Notification.permission !== 'granted') {
+    await togglePhoneNotifications();
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  }
+
+  const sub = currentPushSubscription || (await ensurePushSubscription());
+  if (!sub) {
+    showToast('Push subscription unavailable on this browser', 'error');
     return;
   }
 
-  ntfyTopic = raw;
-  localStorage.setItem('sa_ntfy_topic', ntfyTopic);
-  if (input) input.value = ntfyTopic;
-
-  const thresholdDays = notifLevel === 'alert' ? 3 : 1;
-  const summary = buildExpiringSummary(thresholdDays);
-  const title = summary ? summary.title : 'Spoiler Alert Connected!';
-  const body = summary
-    ? summary.body
-    : 'Your phone is linked to Spoiler Alert daily fridge notifications.';
-
+  const json = JSON.stringify(sub.toJSON ? sub.toJSON() : sub);
   try {
-    const res = await fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
-      method: 'POST',
-      headers: {
-        'Title': title,
-        'Priority': summary ? 'high' : 'default',
-        'Tags': summary ? 'warning,fridge' : 'white_check_mark,fridge'
-      },
-      body
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    showToast(`Push sent to ntfy.sh/${ntfyTopic}!`, 'success');
-  } catch (err) {
-    showToast('Failed to send ntfy push: ' + err.message, 'error');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(json);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = json;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    showToast('Device Push Key copied! Paste into GitHub Secret PUSH_SUBSCRIPTION.', 'success');
+  } catch (_) {
+    window.prompt('Copy your Device Push Key:', json);
   }
 }
 
 function initNotificationsUI() {
-  registerSpoilerServiceWorker();
+  registerSpoilerServiceWorker().then(() => {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      ensurePushSubscription();
+    }
+  });
 
   const toggleBtn = $('notifToggleBtn');
   if (toggleBtn) toggleBtn.addEventListener('click', togglePhoneNotifications);
@@ -3306,18 +3343,8 @@ function initNotificationsUI() {
   const testBtn = $('notifTestBtn');
   if (testBtn) testBtn.addEventListener('click', sendTestPhoneNotification);
 
-  const ntfyBtn = $('ntfyTestBtn');
-  if (ntfyBtn) ntfyBtn.addEventListener('click', sendNtfyTestPush);
-
-  const topicInput = $('ntfyTopicInput');
-  if (topicInput) {
-    topicInput.value = ntfyTopic;
-    topicInput.addEventListener('change', () => {
-      ntfyTopic = topicInput.value.trim().replace(/^https?:\/\/ntfy\.sh\//i, '').replace(/^\/+/, '');
-      topicInput.value = ntfyTopic;
-      localStorage.setItem('sa_ntfy_topic', ntfyTopic);
-    });
-  }
+  const copyBtn = $('copyPushSubBtn');
+  if (copyBtn) copyBtn.addEventListener('click', copyPushSubscriptionToClipboard);
 
   document.querySelectorAll('.notif-level-chip').forEach(chip => {
     chip.addEventListener('click', () => {
