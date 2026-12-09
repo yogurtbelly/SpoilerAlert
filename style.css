@@ -3747,12 +3747,16 @@ html.lg-svg-backdrop .nav-add-fab {
   /* Home / Fridge: 2-Column Split (Sticky Left Dashboard + Multi-Column Items Grid) */
   #homeView:not(.hidden) {
     display: grid;
-    grid-template-columns: 340px minmax(0, 1fr);
-    gap: 28px;
+    grid-template-columns: 330px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 28px;
+    row-gap: 16px;
     align-items: start;
   }
 
   .home-sticky-header {
+    grid-column: 1;
+    grid-row: 1 / span 10;
     position: sticky;
     top: 76px;
     left: auto;
@@ -3776,17 +3780,19 @@ html.lg-svg-backdrop .nav-add-fab {
 
   #criticalAlertBanner {
     grid-column: 2;
+    grid-row: 1;
     margin-bottom: 0;
   }
 
   #homeView .items-section {
     grid-column: 2;
+    grid-row: 2;
     min-width: 0;
   }
 
   .wire-item-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
     gap: 12px;
   }
 
@@ -3802,10 +3808,29 @@ html.lg-svg-backdrop .nav-add-fab {
     border-bottom: none;
   }
 
-  .filter-cat-chips {
+  /* Clean 2-row filter block in desktop sidebar: All + Filters on top, full-width wrapping categories below */
+  .filter-chips-scroll {
     flex-wrap: wrap;
-    overflow-x: visible;
+    align-items: center;
+    gap: 8px;
+    overflow: visible;
+  }
+
+  .filter-divider {
+    display: none;
+  }
+
+  .filter-cat-chips {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 7px;
     padding-bottom: 0;
+  }
+
+  .filter-cat-pill {
+    max-width: 100%;
+    white-space: nowrap;
   }
 
   /* Recipes: Wide Header + 3-Column Cards Grid */
