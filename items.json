@@ -1,1 +1,47 @@
-[{"name":"Tofu","expiry":"2026-12-10","category":"Plant Proteins"},{"name":"Frankfurter","expiry":"2026-12-13","category":"Deli & Processed Meats"},{"name":"Milk","expiry":"2026-12-13","category":"Dairy"},{"name":"Tomato","expiry":"2026-12-20","category":"Produce"},{"name":"Egg","expiry":"2026-12-23","category":"Eggs"},{"name":"Cheese","expiry":"2026-12-24","category":"Baking"},{"name":"Fries","expiry":"2027-02-18","category":"Produce"},{"name":"Fish","expiry":"2027-03-08","category":"Frozen Meat & Seafood"},{"name":"Sour dough","expiry":"2027-06-06","category":"Baking"},{"name":"Sawit","expiry":"2027-08-10","category":"Oils & Sauces"}]
+[
+  {
+    "name": "Frankfurter",
+    "expiry": "2026-12-13",
+    "category": "Deli & Processed Meats"
+  },
+  {
+    "name": "Milk",
+    "expiry": "2026-12-13",
+    "category": "Dairy"
+  },
+  {
+    "name": "Tomato",
+    "expiry": "2026-12-20",
+    "category": "Produce"
+  },
+  {
+    "name": "Egg",
+    "expiry": "2026-12-23",
+    "category": "Eggs"
+  },
+  {
+    "name": "Cheese",
+    "expiry": "2026-12-24",
+    "category": "Baking"
+  },
+  {
+    "name": "Fries",
+    "expiry": "2027-02-18",
+    "category": "Produce"
+  },
+  {
+    "name": "Fish",
+    "expiry": "2027-03-08",
+    "category": "Frozen Meat & Seafood"
+  },
+  {
+    "name": "Sour dough",
+    "expiry": "2027-06-06",
+    "category": "Baking"
+  },
+  {
+    "name": "Sawit",
+    "expiry": "2027-08-10",
+    "category": "Oils & Sauces"
+  }
+]
