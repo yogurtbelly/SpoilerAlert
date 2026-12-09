@@ -437,7 +437,10 @@ function showScreen(screenId) {
     }
   }
   window.LiquidGlassJS?.refresh();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo(0, 0);
+  if (screenId === 'homeView') {
+    requestAnimationFrame(() => window._syncFridgeHeaderState?.());
+  }
 }
 
 function openAddSheet() {
@@ -3201,6 +3204,25 @@ load();
     baseHeaderTop = parseFloat(getComputedStyle(header).top) || 60;
     spacer.style.height = `${header.offsetHeight}px`;
 
+    curY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+    targetY = curY;
+    renderAtScroll(curY);
+  };
+
+  window._syncFridgeHeaderState = () => {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastFrameMs = 0;
+    if (isDesktopLandscape()) {
+      resetInlineForDesktop();
+      return;
+    }
+    if (!greetH || !breakdownH) {
+      measureExpanded();
+      return;
+    }
     curY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
     targetY = curY;
     renderAtScroll(curY);
