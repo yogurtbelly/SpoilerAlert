@@ -3149,6 +3149,7 @@ load();
 (() => {
   const ptr = $('ptrIndicator');
   const ptrText = $('ptrText');
+  const stickyHeader = $('homeStickyHeader');
   if (!ptr || !ptrText) return;
 
   const THRESHOLD = 60;
@@ -3159,12 +3160,21 @@ load();
   let pullDist = 0;
   let isRefreshing = false;
 
+  const syncStickyPull = (px, animate = false) => {
+    if (!stickyHeader) return;
+    stickyHeader.style.transition = animate
+      ? 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease'
+      : 'border-color 0.2s ease, box-shadow 0.2s ease';
+    stickyHeader.style.transform = px > 0 ? `translateY(${Math.round(px)}px)` : '';
+  };
+
   const resetPtr = () => {
     pulling = false;
     pullDist = 0;
     ptr.classList.remove('pulling', 'ready', 'visible', 'refreshing');
     ptr.style.height = '0px';
     ptrText.textContent = 'Pull to refresh';
+    syncStickyPull(0, true);
   };
 
   document.addEventListener('touchstart', e => {
@@ -3193,6 +3203,7 @@ load();
     pullDist = Math.min(MAX_PULL, dy * 0.55);
     ptr.classList.add('pulling', 'visible');
     ptr.style.height = `${Math.round(pullDist)}px`;
+    syncStickyPull(pullDist, false);
 
     if (pullDist >= THRESHOLD) {
       ptr.classList.add('ready');
@@ -3214,6 +3225,7 @@ load();
       ptr.classList.add('refreshing', 'visible');
       ptr.style.height = '48px';
       ptrText.textContent = 'Refreshing...';
+      syncStickyPull(48, true);
       try {
         await load();
       } catch (_) {}
