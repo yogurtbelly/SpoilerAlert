@@ -2728,44 +2728,127 @@ if ($('topSearchBtn')) {
   }
 }
 
-// Drag down on the iOS sheet grabber to dismiss
-(() => {
-  const grabber = $('sheetGrabber');
-  const sheet = $('addView');
-  if (!grabber || !sheet) return;
+// Native iOS-style slide-down-to-close for bottom sheets (works from grabber, header, or top of sheet scroll)
+function attachSheetSwipeToDismiss(sheet, backdrop, closeFn) {
+  if (!sheet) return;
+  let startX = 0;
   let startY = 0;
+  let startTime = 0;
   let dragY = 0;
+  let tracking = false;
   let dragging = false;
+  let startedOnGrabber = false;
 
-  grabber.addEventListener('pointerdown', e => {
-    dragging = true;
-    startY = e.clientY;
+  const startTracking = (clientX, clientY, target) => {
+    if (!sheet.classList.contains('open')) return false;
+    startedOnGrabber = Boolean(target && target.closest('.sheet-grabber-wrap, .add-screen-card > .section-row-head, .recipe-detail-topbar'));
+    // Allow dragging from grabber/header anytime, or anywhere on the sheet when scrolled to the top
+    if (!startedOnGrabber && sheet.scrollTop > 2) return false;
+    // Don't hijack horizontal scrolling inside category chips or date/input pickers
+    if (!startedOnGrabber && target && target.closest('input, select, textarea')) return false;
+
+    startX = clientX;
+    startY = clientY;
+    startTime = performance.now();
     dragY = 0;
-    sheet.style.transition = 'none';
-    if (grabber.setPointerCapture) {
-      try { grabber.setPointerCapture(e.pointerId); } catch (_) {}
-    }
-  });
-
-  grabber.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    dragY = Math.max(0, e.clientY - startY);
-    sheet.style.transform = `translateX(-50%) translateY(${dragY}px)`;
-  });
-
-  const endDrag = () => {
-    if (!dragging) return;
+    tracking = true;
     dragging = false;
+    return true;
+  };
+
+  const moveTracking = (clientX, clientY, preventFn) => {
+    if (!tracking) return;
+    const dx = clientX - startX;
+    const dy = clientY - startY;
+
+    if (!dragging) {
+      if (dy > 8 && dy > Math.abs(dx) * 1.15 && (startedOnGrabber || sheet.scrollTop <= 0)) {
+        dragging = true;
+        sheet.style.transition = 'none';
+        if (backdrop) backdrop.style.transition = 'none';
+        // Dismiss mobile keyboard if open while sliding sheet down
+        if (document.activeElement && sheet.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+      } else if (Math.abs(dx) > 10 || (dy < -8 && !startedOnGrabber)) {
+        tracking = false;
+        return;
+      } else {
+        return;
+      }
+    }
+
+    if (preventFn) preventFn();
+    dragY = Math.max(0, dy);
+    sheet.style.transform = `translateX(-50%) translateY(${dragY}px)`;
+    if (backdrop) {
+      const fade = Math.max(0, 1 - dragY / 320);
+      backdrop.style.opacity = String(fade);
+    }
+  };
+
+  const endTracking = () => {
+    if (!tracking && !dragging) return;
+    const wasDragging = dragging;
+    tracking = false;
+    dragging = false;
+    if (!wasDragging) return;
+
+    const elapsed = Math.max(1, performance.now() - startTime);
+    const velocity = dragY / elapsed; // px per ms
+
     sheet.style.transition = '';
-    if (dragY > 80) {
-      closeAddSheet();
+    if (backdrop) {
+      backdrop.style.transition = '';
+      backdrop.style.opacity = '';
+    }
+
+    if (dragY > 85 || (velocity > 0.45 && dragY > 28)) {
+      closeFn();
     } else {
       sheet.style.transform = '';
     }
   };
-  grabber.addEventListener('pointerup', endDrag);
-  grabber.addEventListener('pointercancel', endDrag);
-})();
+
+  // Touch events for smooth iOS Safari / Android slide-down
+  sheet.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    startTracking(e.touches[0].clientX, e.touches[0].clientY, e.target);
+  }, { passive: true });
+
+  sheet.addEventListener('touchmove', e => {
+    if (!tracking || e.touches.length !== 1) return;
+    moveTracking(e.touches[0].clientX, e.touches[0].clientY, () => {
+      if (e.cancelable) e.preventDefault();
+    });
+  }, { passive: false });
+
+  sheet.addEventListener('touchend', endTracking, { passive: true });
+  sheet.addEventListener('touchcancel', endTracking, { passive: true });
+
+  // Mouse pointer drag support for desktop testing
+  sheet.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    if (startTracking(e.clientX, e.clientY, e.target) && sheet.setPointerCapture) {
+      try { sheet.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+  sheet.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    moveTracking(e.clientX, e.clientY, null);
+  });
+  sheet.addEventListener('pointerup', e => {
+    if (e.pointerType === 'touch') return;
+    endTracking();
+  });
+  sheet.addEventListener('pointercancel', e => {
+    if (e.pointerType === 'touch') return;
+    endTracking();
+  });
+}
+
+attachSheetSwipeToDismiss($('addView'), $('addSheetBackdrop'), closeAddSheet);
+attachSheetSwipeToDismiss($('recipeDetailCard'), $('recipeSheetBackdrop'), closeRecipeDetail);
 
 if ($('profileAvatarBtn')) {
   $('profileAvatarBtn').onclick = cycleProfileAvatar;
