@@ -419,7 +419,12 @@ function showScreen(screenId) {
     const el = $(id);
     if (el) el.classList.toggle('hidden', id !== screenId);
   });
+  document.body.classList.remove('screen-home', 'screen-recipes', 'screen-profile');
+  if (screenId === 'homeView') document.body.classList.add('screen-home');
+  else if (screenId === 'recipesView') document.body.classList.add('screen-recipes');
+  else if (screenId === 'profileView') document.body.classList.add('screen-profile');
   if (screenId !== 'homeView') {
+    if ($('topBar')) $('topBar').classList.remove('search-open');
     if ($('compactFridgeDock')) $('compactFridgeDock').classList.remove('visible');
     if ($('topBarCompactGreet')) $('topBarCompactGreet').style.opacity = '0';
   }

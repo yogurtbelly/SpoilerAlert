@@ -3915,3 +3915,16 @@ html.lg-svg-backdrop .nav-add-fab {
     bottom: 18px;
   }
 }
+
+/* Per-Tab Top Bar Visibility Rules */
+body.screen-recipes #topSearchPill {
+  display: none !important;
+}
+
+body.screen-profile .top-bar {
+  display: none !important;
+}
+
+body.screen-profile .app-shell {
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+}
