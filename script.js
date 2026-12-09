@@ -2741,6 +2741,7 @@ function attachSheetSwipeToDismiss(sheet, backdrop, closeFn) {
 
   const startTracking = (clientX, clientY, target) => {
     if (!sheet.classList.contains('open')) return false;
+    if (window.matchMedia('(min-width: 860px) and (orientation: landscape)').matches) return false;
     startedOnGrabber = Boolean(target && target.closest('.sheet-grabber-wrap, .add-screen-card > .section-row-head, .recipe-detail-topbar'));
     // Allow dragging from grabber/header anytime, or anywhere on the sheet when scrolled to the top
     if (!startedOnGrabber && sheet.scrollTop > 2) return false;
@@ -3016,7 +3017,40 @@ load();
   let lastFrameMs = 0;
   let followRafId = null;
 
+  const desktopMql = window.matchMedia('(min-width: 860px) and (orientation: landscape)');
+  const isDesktopLandscape = () => desktopMql.matches;
+
+  const resetInlineForDesktop = () => {
+    greetBlock.style.maxHeight = '';
+    greetBlock.style.opacity = '';
+    greetBlock.style.marginBottom = '';
+    breakdown.style.maxHeight = '';
+    breakdown.style.opacity = '';
+    breakdown.style.marginTop = '';
+    heading.style.maxHeight = '';
+    heading.style.opacity = '';
+    heading.style.marginBottom = '';
+    inner.style.gap = '';
+    card.style.padding = '';
+    card.style.gap = '';
+    card.style.borderRadius = '';
+    header.style.transform = '';
+    header.classList.remove('is-compact');
+    if (amountLbl) {
+      amountLbl.style.opacity = '';
+      amountLbl.style.visibility = '';
+    }
+    if (topGreet) {
+      topGreet.style.opacity = '0';
+      topGreet.setAttribute('aria-hidden', 'true');
+    }
+  };
+
   const syncHeaderToSpacer = () => {
+    if (isDesktopLandscape()) {
+      header.style.transform = '';
+      return 0;
+    }
     const homeVisible = !$('homeView')?.classList.contains('hidden');
     if (!homeVisible) return 0;
     const spacerTop = spacer.getBoundingClientRect().top;
@@ -3044,6 +3078,10 @@ load();
   };
 
   const renderAtScroll = scrollPx => {
+    if (isDesktopLandscape()) {
+      resetInlineForDesktop();
+      return;
+    }
     syncHeaderToSpacer();
     let rem = Math.max(0, scrollPx);
 
@@ -3137,6 +3175,10 @@ load();
   };
 
   const measureExpanded = () => {
+    if (isDesktopLandscape()) {
+      resetInlineForDesktop();
+      return;
+    }
     const homeVisible = !$('homeView')?.classList.contains('hidden');
     if (!homeVisible) return;
     greetBlock.style.maxHeight = '';
@@ -3165,10 +3207,21 @@ load();
   };
 
   window.addEventListener('scroll', () => {
+    if (isDesktopLandscape()) return;
     syncHeaderToSpacer();
     wakeLerp();
   }, { passive: true });
   window.addEventListener('resize', () => requestAnimationFrame(measureExpanded), { passive: true });
+  if (desktopMql.addEventListener) {
+    desktopMql.addEventListener('change', () => requestAnimationFrame(measureExpanded));
+  }
+
+  // Lock orientation to portrait on mobile touch devices where supported (Android PWA)
+  try {
+    if (window.matchMedia('(pointer: coarse)').matches && screen.orientation && typeof screen.orientation.lock === 'function') {
+      screen.orientation.lock('portrait').catch(() => {});
+    }
+  } catch (_) {}
 
   card.addEventListener('click', () => {
     if ((window.scrollY || 0) > 40) {

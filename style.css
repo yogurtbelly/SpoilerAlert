@@ -3663,3 +3663,230 @@ html.lg-svg-backdrop .nav-add-fab {
   color: var(--primary);
   text-decoration: none;
 }
+
+/* ==========================================
+   Phone Portrait Lock Overlay (Mobile Phones Only)
+   ========================================== */
+.portrait-lock-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--bg);
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.portrait-lock-card {
+  max-width: 300px;
+  text-align: center;
+  background: #FFFFFB;
+  border: 1.5px solid var(--primary-sky);
+  border-radius: 22px;
+  padding: 22px 20px;
+  box-shadow: 0 10px 28px rgba(54, 115, 156, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.portrait-lock-svg {
+  width: 42px;
+  height: 42px;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.portrait-lock-card h3 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.portrait-lock-card p {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .portrait-lock-overlay {
+    display: flex;
+  }
+  body {
+    overflow: hidden;
+  }
+}
+
+/* ==========================================
+   Desktop Landscape Layout (@media landscape)
+   ========================================== */
+@media (min-width: 860px) and (orientation: landscape) {
+  .app-shell {
+    max-width: 1140px;
+    padding: 76px 32px 116px;
+  }
+
+  .top-bar {
+    padding: 10px 32px 6px;
+  }
+
+  .top-bar-inner {
+    max-width: 1076px;
+  }
+
+  .top-bar.search-open .top-search-pill {
+    width: 340px;
+  }
+
+  /* Home / Fridge: 2-Column Split (Sticky Left Dashboard + Multi-Column Items Grid) */
+  #homeView:not(.hidden) {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .home-sticky-header {
+    position: sticky;
+    top: 76px;
+    left: auto;
+    right: auto;
+    padding: 0;
+    background: transparent;
+    border-bottom: none;
+    box-shadow: none !important;
+    transform: none !important;
+    z-index: 10;
+  }
+
+  .home-sticky-inner {
+    max-width: none;
+    gap: 14px;
+  }
+
+  .home-header-spacer {
+    display: none;
+  }
+
+  #criticalAlertBanner {
+    grid-column: 2;
+    margin-bottom: 0;
+  }
+
+  #homeView .items-section {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  .wire-item-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+  }
+
+  .wire-swipe-item {
+    border-radius: 18px;
+    border: 1.25px solid var(--primary-light);
+    background: #FFFFFB;
+    box-shadow: 0 3px 10px rgba(54, 115, 156, 0.06);
+  }
+
+  .wire-item-row {
+    padding: 12px 14px;
+    border-bottom: none;
+  }
+
+  .filter-cat-chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+
+  /* Recipes: Wide Header + 3-Column Cards Grid */
+  #recipesView:not(.hidden) {
+    gap: 18px;
+  }
+
+  .recipe-search-pill-wrap {
+    max-width: 560px;
+  }
+
+  .recipe-stack {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 18px;
+  }
+
+  /* Profile: Balanced 2-Column Dashboard Grid */
+  #profileView:not(.hidden) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    align-items: start;
+  }
+
+  .profile-hero {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    text-align: left;
+    justify-content: flex-start;
+    gap: 18px;
+    padding: 6px 4px 10px;
+  }
+
+  .my-alerter-row {
+    grid-column: 1 / -1;
+  }
+
+  .profile-actions-card,
+  .settings-card {
+    grid-column: 1 / -1;
+  }
+
+  /* Desktop Modals for Add Item & Recipe Detail */
+  .add-bottom-sheet {
+    max-width: 560px;
+    bottom: 50%;
+    border-radius: 26px;
+    max-height: 88vh;
+    transform: translate(-50%, 65%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+
+  .add-bottom-sheet.open {
+    transform: translate(-50%, 50%);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .recipe-detail-sheet {
+    max-width: 680px;
+    bottom: 50%;
+    border-radius: 26px;
+    max-height: 90vh;
+    transform: translate(-50%, 65%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+
+  .recipe-detail-sheet.open {
+    transform: translate(-50%, 50%);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Centered Glass Floating Dock */
+  .floating-navbar {
+    max-width: 460px;
+    bottom: 18px;
+  }
+}

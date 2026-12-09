@@ -4,6 +4,7 @@
   "description": "Smart Fridge & Recipe Finder synced with Arduino UNO R4 WiFi",
   "start_url": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#FFFFFB",
   "theme_color": "#FFFFFB",
   "icons": [
