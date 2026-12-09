@@ -3009,12 +3009,42 @@ load();
   let greetH = 0;
   let breakdownH = 0;
   let headingH = 0;
+  let baseHeaderTop = 60;
   let curY = 0;
   let targetY = 0;
   let rafId = null;
   let lastFrameMs = 0;
+  let followRafId = null;
+
+  const syncHeaderToSpacer = () => {
+    const homeVisible = !$('homeView')?.classList.contains('hidden');
+    if (!homeVisible) return 0;
+    const spacerTop = spacer.getBoundingClientRect().top;
+    const offset = Math.max(0, spacerTop - baseHeaderTop);
+    header.style.transform = offset > 0.25 ? `translateY(${offset.toFixed(1)}px)` : '';
+    return offset;
+  };
+
+  // Expose globally so Pull-to-Refresh can keep header pixel-locked to #list during pull & spring-back
+  window._syncFridgeHeaderPull = (keepFollowingMs = 0) => {
+    syncHeaderToSpacer();
+    if (keepFollowingMs > 0) {
+      const endAt = performance.now() + keepFollowingMs;
+      const tick = () => {
+        const off = syncHeaderToSpacer();
+        if (performance.now() < endAt || off > 0.5) {
+          followRafId = requestAnimationFrame(tick);
+        } else {
+          followRafId = null;
+        }
+      };
+      if (followRafId) cancelAnimationFrame(followRafId);
+      followRafId = requestAnimationFrame(tick);
+    }
+  };
 
   const renderAtScroll = scrollPx => {
+    syncHeaderToSpacer();
     let rem = Math.max(0, scrollPx);
 
     // Phase 1: Greeting block + its 12px gap (1:1)
@@ -3126,6 +3156,7 @@ load();
     greetH = greetBlock.scrollHeight || 96;
     breakdownH = breakdown.scrollHeight || 136;
     headingH = heading.scrollHeight || 30;
+    baseHeaderTop = parseFloat(getComputedStyle(header).top) || 60;
     spacer.style.height = `${header.offsetHeight}px`;
 
     curY = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
@@ -3133,7 +3164,10 @@ load();
     renderAtScroll(curY);
   };
 
-  window.addEventListener('scroll', wakeLerp, { passive: true });
+  window.addEventListener('scroll', () => {
+    syncHeaderToSpacer();
+    wakeLerp();
+  }, { passive: true });
   window.addEventListener('resize', () => requestAnimationFrame(measureExpanded), { passive: true });
 
   card.addEventListener('click', () => {
@@ -3160,12 +3194,10 @@ load();
   let pullDist = 0;
   let isRefreshing = false;
 
-  const syncStickyPull = (px, animate = false) => {
-    if (!stickyHeader) return;
-    stickyHeader.style.transition = animate
-      ? 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease'
-      : 'border-color 0.2s ease, box-shadow 0.2s ease';
-    stickyHeader.style.transform = px > 0 ? `translateY(${Math.round(px)}px)` : '';
+  const syncStickyPull = (_px, animate = false) => {
+    if (window._syncFridgeHeaderPull) {
+      window._syncFridgeHeaderPull(animate ? 420 : 0);
+    }
   };
 
   const resetPtr = () => {
