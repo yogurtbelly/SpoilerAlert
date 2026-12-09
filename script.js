@@ -3266,11 +3266,12 @@ load();
 
   const updateScrollWidgets = () => {
     const y = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+    const onRecipes = document.body.classList.contains('screen-recipes');
+
     if (backBtn) {
-      backBtn.classList.toggle('visible', y > 180);
+      backBtn.classList.toggle('visible', onRecipes && y > 180);
     }
 
-    const onRecipes = document.body.classList.contains('screen-recipes');
     if (onRecipes) {
       const passedSearch = recipeSearchWrap
         ? recipeSearchWrap.getBoundingClientRect().bottom < 68

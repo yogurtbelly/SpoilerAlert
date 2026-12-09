@@ -119,33 +119,55 @@ input, select, textarea {
   gap: 16px;
 }
 
-/* Top Bar (Gradient-blur feathered header — no solid block!) */
+/* Top Bar (Clean solid header on Fridge; ultra-smooth progressive gradient blur on Recipes) */
 .top-bar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 800;
-  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+  background: var(--bg);
+}
+
+body.screen-recipes .top-bar {
   background: transparent;
 }
 
-.top-bar::before {
+body.screen-recipes .top-bar::before {
   content: '';
   position: absolute;
-  inset: 0 0 -14px 0;
+  inset: 0 0 -42px 0;
   z-index: -1;
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    rgba(255, 255, 251, 0.92) 0%,
-    rgba(255, 255, 251, 0.72) 66%,
+    rgba(255, 255, 251, 0.97) 0%,
+    rgba(255, 255, 251, 0.92) 32%,
+    rgba(255, 255, 251, 0.76) 54%,
+    rgba(255, 255, 251, 0.48) 72%,
+    rgba(255, 255, 251, 0.22) 86%,
+    rgba(255, 255, 251, 0.06) 94%,
     rgba(255, 255, 251, 0) 100%
   );
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.96) 42%,
+    rgba(0, 0, 0, 0.65) 68%,
+    rgba(0, 0, 0, 0.22) 86%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.96) 42%,
+    rgba(0, 0, 0, 0.65) 68%,
+    rgba(0, 0, 0, 0.22) 86%,
+    rgba(0, 0, 0, 0) 100%
+  );
 }
 
 .top-bar-inner {
@@ -373,23 +395,16 @@ input, select, textarea {
   left: 0;
   right: 0;
   z-index: 760;
-  padding: 2px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px));
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 251, 0.92) 0%,
-    rgba(255, 255, 251, 0.8) 82%,
-    rgba(255, 255, 251, 0) 100%
-  );
-  -webkit-backdrop-filter: blur(14px) saturate(155%);
-  backdrop-filter: blur(14px) saturate(155%);
+  padding: 2px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  background: var(--bg);
   border-bottom: 1px solid transparent;
   contain: layout style;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .home-sticky-header.is-compact {
-  border-bottom-color: transparent;
-  box-shadow: none;
+  border-bottom-color: rgba(126, 188, 230, 0.35);
+  box-shadow: 0 6px 18px rgba(54, 115, 156, 0.08);
 }
 
 .home-sticky-inner {
