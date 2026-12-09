@@ -119,15 +119,33 @@ input, select, textarea {
   gap: 16px;
 }
 
-/* Top Bar (Fixed solid full-bleed header from 0px through safe-area-inset-top) */
+/* Top Bar (Gradient-blur feathered header — no solid block!) */
 .top-bar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 800;
-  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
-  background: var(--bg);
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  background: transparent;
+}
+
+.top-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -14px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 251, 0.92) 0%,
+    rgba(255, 255, 251, 0.72) 66%,
+    rgba(255, 255, 251, 0) 100%
+  );
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
 }
 
 .top-bar-inner {
@@ -355,16 +373,23 @@ input, select, textarea {
   left: 0;
   right: 0;
   z-index: 760;
-  padding: 2px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
-  background: var(--bg);
+  padding: 2px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 251, 0.92) 0%,
+    rgba(255, 255, 251, 0.8) 82%,
+    rgba(255, 255, 251, 0) 100%
+  );
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  backdrop-filter: blur(14px) saturate(155%);
   border-bottom: 1px solid transparent;
   contain: layout style;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .home-sticky-header.is-compact {
-  border-bottom-color: rgba(126, 188, 230, 0.35);
-  box-shadow: 0 6px 18px rgba(54, 115, 156, 0.08);
+  border-bottom-color: transparent;
+  box-shadow: none;
 }
 
 .home-sticky-inner {
@@ -3918,7 +3943,16 @@ html.lg-svg-backdrop .nav-add-fab {
 
 /* Per-Tab Top Bar Visibility Rules */
 body.screen-recipes #topSearchPill {
-  display: none !important;
+  opacity: 0;
+  transform: scale(0.75);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), flex-grow 0.32s cubic-bezier(0.32, 0.72, 0, 1), width 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+body.screen-recipes.recipes-scrolled #topSearchPill {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
 }
 
 body.screen-profile .top-bar {
@@ -3927,4 +3961,57 @@ body.screen-profile .top-bar {
 
 body.screen-profile .app-shell {
   padding-top: calc(16px + env(safe-area-inset-top, 0px));
+}
+
+/* Floating Back-to-Top Button (Bottom-Right after scrolling) */
+.back-to-top-btn {
+  position: fixed;
+  right: max(16px, calc(50% - 215px + 16px));
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid var(--primary-sky);
+  background: rgba(255, 255, 251, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  color: var(--primary);
+  box-shadow: 0 8px 20px rgba(54, 115, 156, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 840;
+  opacity: 0;
+  transform: translateY(14px) scale(0.86);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease;
+}
+
+.back-to-top-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.back-to-top-btn.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.back-to-top-btn:active {
+  transform: scale(0.93);
+  background: var(--primary-light);
+}
+
+@media (min-width: 860px) and (orientation: landscape) {
+  .back-to-top-btn {
+    right: 28px;
+    bottom: 28px;
+  }
 }

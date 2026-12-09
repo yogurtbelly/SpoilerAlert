@@ -419,7 +419,7 @@ function showScreen(screenId) {
     const el = $(id);
     if (el) el.classList.toggle('hidden', id !== screenId);
   });
-  document.body.classList.remove('screen-home', 'screen-recipes', 'screen-profile');
+  document.body.classList.remove('screen-home', 'screen-recipes', 'screen-profile', 'recipes-scrolled');
   if (screenId === 'homeView') document.body.classList.add('screen-home');
   else if (screenId === 'recipesView') document.body.classList.add('screen-recipes');
   else if (screenId === 'profileView') document.body.classList.add('screen-profile');
@@ -3257,6 +3257,42 @@ load();
   });
 
   requestAnimationFrame(measureExpanded);
+})();
+
+// Recipes Scroll-to-Top-Search + Global Floating Back-to-Top Button
+(() => {
+  const backBtn = $('backToTopBtn');
+  const recipeSearchWrap = document.querySelector('.recipe-search-pill-wrap');
+
+  const updateScrollWidgets = () => {
+    const y = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+    if (backBtn) {
+      backBtn.classList.toggle('visible', y > 180);
+    }
+
+    const onRecipes = document.body.classList.contains('screen-recipes');
+    if (onRecipes) {
+      const passedSearch = recipeSearchWrap
+        ? recipeSearchWrap.getBoundingClientRect().bottom < 68
+        : y > 88;
+      document.body.classList.toggle('recipes-scrolled', passedSearch);
+      if (!passedSearch && $('topBar')?.classList.contains('search-open')) {
+        $('topBar').classList.remove('search-open');
+      }
+    } else {
+      document.body.classList.remove('recipes-scrolled');
+    }
+  };
+
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  window.addEventListener('scroll', updateScrollWidgets, { passive: true });
+  window.addEventListener('resize', updateScrollWidgets, { passive: true });
+  updateScrollWidgets();
 })();
 
 // Pull-to-Refresh (never blocks native Safari/Chrome PTR, also works in iOS standalone PWA)
