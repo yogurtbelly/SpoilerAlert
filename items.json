@@ -25,12 +25,6 @@
     "category": "Produce"
   },
   {
-    "name": "Egg",
-    "expiry": "2026-12-23",
-    "qty": 12,
-    "category": "Eggs"
-  },
-  {
     "name": "Cheese",
     "expiry": "2026-12-24",
     "category": "Baking"
