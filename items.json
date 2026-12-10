@@ -15,6 +15,12 @@
     "category": "Eggs"
   },
   {
+    "name": "egg",
+    "expiry": "2026-12-26",
+    "qty": 121,
+    "category": "Eggs"
+  },
+  {
     "name": "Fish",
     "expiry": "2027-03-08",
     "category": "Frozen Meat & Seafood"
