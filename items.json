@@ -15,11 +15,6 @@
     "category": "Eggs"
   },
   {
-    "name": "Cheese",
-    "expiry": "2026-12-24",
-    "category": "Baking"
-  },
-  {
     "name": "Fish",
     "expiry": "2027-03-08",
     "category": "Frozen Meat & Seafood"
